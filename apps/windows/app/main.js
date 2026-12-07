@@ -16,6 +16,20 @@ const winState = require("./window-state");                          // 1.3.0
 const notifier = require("./notifier");                              // 1.4.0: school notifications + taskbar counter
 
 // DORAVO_START_URL: developers only (a local test server); the installed app always opens the real site.
+// 1.4.1: a WebContentsView whose page was closed reports webContents === undefined (Electron 30+), so
+// `view.webContents.isDestroyed()` threw "Cannot read properties of undefined (reading 'isDestroyed')"
+// (e.g. resizing the window after the loading screen had closed). Always ask through these two helpers.
+// 1.4.1: a stray error in the main process must not stop the app with a "JavaScript error occurred in the
+// main process" box. Write it to %APPDATA%\Doravo Core\main-errors.log (kept small) and carry on.
+process.on("uncaughtException", (err) => {
+  try {
+    const f = path.join(app.getPath("userData"), "main-errors.log");
+    let old = ""; try { old = fs.readFileSync(f, "utf8").slice(-20000); } catch { /* first error */ }
+    fs.writeFileSync(f, `${old}${new Date().toISOString()} ${app.getVersion()} ${(err && err.stack) || err}\n`);
+  } catch { /* nowhere to write: ignore */ }
+});
+const viewWc = (v) => (v && v.webContents && !v.webContents.isDestroyed() ? v.webContents : null);
+const viewAlive = (v) => !!viewWc(v);
 const START_URL = (!app.isPackaged && process.env.DORAVO_START_URL) || "https://www.doravocore.co.ke/login?source=app";
 const SITE = "doravocore.co.ke";
 const VERSION = app.getVersion();
@@ -82,7 +96,8 @@ if (!app.requestSingleInstanceLock()) {
     if (!w || w.isDestroyed()) return;
     w.setBackgroundColor(t === "dark" ? "#0F1115" : "#F8FAFC");
     for (const v of [w.__dvBar, w.__dvFind]) {
-      if (v && !v.webContents.isDestroyed()) v.webContents.executeJavaScript(`window.dvTheme&&dvTheme(${JSON.stringify(t)})`).catch(() => {});
+      const vw = viewWc(v);
+      if (vw) vw.executeJavaScript(`window.dvTheme&&dvTheme(${JSON.stringify(t)})`).catch(() => {});
     }
   };
   // Injected into Doravo pages: reports theme changes through the console (no preload needed on the site).
@@ -109,10 +124,12 @@ if (!app.requestSingleInstanceLock()) {
     loader.setBackgroundColor(t === "dark" ? "#0F1115" : "#F8FAFC");
     const bar = localView("topbar.html", t);
     w.__dvBar = bar;
+    let loaderGone = false;
     const fit = () => {
+      if (w.isDestroyed()) return;
       const { width, height } = w.getContentBounds();
-      if (!loader.webContents.isDestroyed()) loader.setBounds({ x: 0, y: 0, width, height });
-      bar.setBounds({ x: 0, y: 0, width, height: 3 });
+      if (!loaderGone && viewAlive(loader)) loader.setBounds({ x: 0, y: 0, width, height });
+      if (viewAlive(bar)) bar.setBounds({ x: 0, y: 0, width, height: 3 });
     };
     w.contentView.addChildView(loader);
     fit();
@@ -120,7 +137,7 @@ if (!app.requestSingleInstanceLock()) {
 
     const site = w.webContents;
     let up = true, poll = null, barOn = false;
-    const tell = (n) => { if (up && !loader.webContents.isDestroyed()) loader.webContents.executeJavaScript(`window.dvProgress&&dvProgress(${n})`).catch(() => {}); };
+    const tell = (n) => { const lw = up && viewWc(loader); if (lw) lw.executeJavaScript(`window.dvProgress&&dvProgress(${n})`).catch(() => {}); };
     const check = () => {
       if (!up || site.isDestroyed()) return;
       site.executeJavaScript(READY_JS).then((r) => {
@@ -134,10 +151,13 @@ if (!app.requestSingleInstanceLock()) {
       clearTimeout(poll);
       if (!site.getURL().startsWith("file:")) applyTheme(w, t);
       // fade out while opening up a little (1.3.0), then drop it; the bar takes over for later loads
-      loader.webContents.executeJavaScript("document.body.style.transition='opacity .38s ease, transform .42s cubic-bezier(.2,0,0,1)';document.body.style.transform='scale(1.04)';document.body.style.opacity='0'").catch(() => {});
+      const lw = viewWc(loader);
+      if (lw) lw.executeJavaScript("document.body.style.transition='opacity .38s ease, transform .42s cubic-bezier(.2,0,0,1)';document.body.style.transform='scale(1.04)';document.body.style.opacity='0'").catch(() => {});
       setTimeout(() => {
-        try { w.contentView.removeChildView(loader); loader.webContents.close(); } catch { /* window closed */ }
-        try { w.contentView.addChildView(bar); fit(); } catch { /* window closed */ }
+        loaderGone = true;
+        try { if (!w.isDestroyed()) w.contentView.removeChildView(loader); } catch { /* window closed */ }
+        try { const gone = viewWc(loader); if (gone) gone.close(); } catch { /* already closed */ }
+        try { if (!w.isDestroyed() && viewAlive(bar)) { w.contentView.addChildView(bar); fit(); } } catch { /* window closed */ }
       }, 380);
     };
 
@@ -145,17 +165,17 @@ if (!app.requestSingleInstanceLock()) {
       if (up) { tell(10); return; }
       if (barOn) return;
       barOn = true;
-      bar.webContents.executeJavaScript("window.dvBar&&dvBar(true)").catch(() => {});
+      const bw = viewWc(bar); if (bw) bw.executeJavaScript("window.dvBar&&dvBar(true)").catch(() => {});
     });
     site.on("did-stop-loading", () => {
       if (!barOn) return;
       barOn = false;
-      bar.webContents.executeJavaScript("window.dvBar&&dvBar(false)").catch(() => {});
+      const bw = viewWc(bar); if (bw) bw.executeJavaScript("window.dvBar&&dvBar(false)").catch(() => {});
     });
     site.on("did-navigate", () => { tell(45); if (up) { clearTimeout(poll); poll = setTimeout(check, 250); } });
     site.on("dom-ready", () => tell(75));
     // "Try again" on the loading screen (shown after 35 s)
-    loader.webContents.on("did-navigate-in-page", (_e, url) => { if (up && /#retry-/.test(url)) site.loadURL(START_URL); });
+    viewWc(loader) && viewWc(loader).on("did-navigate-in-page", (_e, url) => { if (up && /#retry-/.test(url)) site.loadURL(START_URL); });
     poll = setTimeout(check, 400);
     w.on("closed", () => { up = false; clearTimeout(poll); });
   };
@@ -278,7 +298,8 @@ if (!app.requestSingleInstanceLock()) {
     });
     wc.on("found-in-page", (_e, r) => {
       const f = w.__dvFind;
-      if (f && !f.webContents.isDestroyed()) f.webContents.send("doravo-find-result", { active: r.activeMatchOrdinal, total: r.matches });
+      const fw = viewWc(f);
+      if (fw) fw.send("doravo-find-result", { active: r.activeMatchOrdinal, total: r.matches });
     });
 
     wc.on("context-menu", (_e, p) => {
@@ -311,32 +332,33 @@ if (!app.requestSingleInstanceLock()) {
   const FIND_W = 420, FIND_H = 62;
   const placeFind = (w) => {
     const f = w.__dvFind;
-    if (!f) return;
+    if (!viewAlive(f) || w.isDestroyed()) return;
     const { width } = w.getContentBounds();
     f.setBounds({ x: Math.max(0, width - FIND_W - 18), y: 4, width: Math.min(FIND_W, width), height: FIND_H });
   };
   const openFind = (w, text) => {
     if (!w || w.isDestroyed()) return;
+    if (w.__dvFind && !viewAlive(w.__dvFind)) { w.__dvFind = null; w.__dvFindOn = false; }   // its page died: make a new one
     if (!w.__dvFind) {
       const f = localView("find.html", theme(), "find-preload.js");
       w.__dvFind = f;
-      w.on("resize", () => placeFind(w));
+      if (!w.__dvFindResize) { w.__dvFindResize = true; w.on("resize", () => placeFind(w)); }
       f.webContents.once("did-finish-load", () => f.webContents.send("doravo-find-open", { theme: theme(), text: text || "" }));
     } else {
-      w.__dvFind.webContents.send("doravo-find-open", { theme: theme(), text: text || "" });
+      viewWc(w.__dvFind).send("doravo-find-open", { theme: theme(), text: text || "" });
     }
     if (!w.__dvFindOn) { w.contentView.addChildView(w.__dvFind); w.__dvFindOn = true; }
     placeFind(w);
-    w.__dvFind.webContents.focus();
+    const fw = viewWc(w.__dvFind); if (fw) fw.focus();
   };
   const closeFind = (w) => {
     if (!w || w.isDestroyed() || !w.__dvFindOn) return;
     w.webContents.stopFindInPage("clearSelection");
-    try { w.__dvFind.webContents.send("doravo-find-closed"); w.contentView.removeChildView(w.__dvFind); } catch { /* closed */ }
+    try { const fw = viewWc(w.__dvFind); if (fw) fw.send("doravo-find-closed"); w.contentView.removeChildView(w.__dvFind); } catch { /* closed */ }
     w.__dvFindOn = false;
     w.webContents.focus();
   };
-  const findOwner = (sender) => BrowserWindow.getAllWindows().find((w) => w.__dvFind && w.__dvFind.webContents === sender);
+  const findOwner = (sender) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && viewWc(w.__dvFind) === sender);
   ipcMain.on("doravo-find", (e, q) => {
     const w = findOwner(e.sender);
     if (!w || !q || typeof q.text !== "string") return;
