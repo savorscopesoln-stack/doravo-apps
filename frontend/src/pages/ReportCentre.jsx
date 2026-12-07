@@ -244,6 +244,13 @@ const REPORTS = [
     link: "/marketplace", linkLabel: "Open the marketplace",
   },
 
+  /* Live Classes (update 35, module "live") */
+  {
+    id: "live-attendance", group: "attendance", page: "Live Classes", title: "Live lesson attendance", tag: "Live Classes",
+    desc: "Every live lesson of the last 60 days with students joined, learner minutes and the most at once, and for each lesson every student's minutes, share of the lesson and present / partly / brief. Download as PDF or CSV with the school letterhead from the Live Classes page.",
+    link: "/live", linkLabel: "Open Live Classes",
+  },
+
   /* students and staff */
   {
     id: "students", group: "students", page: "Students", title: "Student register",

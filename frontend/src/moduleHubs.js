@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, UserRound, MonitorCheck, FolderOpen, DoorOpen, FlaskConical,
-  CalendarCheck, Settings, Vote, Receipt, BookOpen, Globe, BarChart3, Wallet, Utensils, PenSquare, CalendarClock, LifeBuoy, NotebookPen, ShoppingBag,
+  CalendarCheck, Settings, Vote, Receipt, BookOpen, Globe, BarChart3, Wallet, Utensils, PenSquare, CalendarClock, LifeBuoy, NotebookPen, ShoppingBag, Radio,
 } from "lucide-react";
 
 /* =========================================================================
@@ -58,6 +58,10 @@ export const ADMIN_HUBS = [
     // update 33: Doravo Contributors Marketplace — buy exams, assignments and question sets from verified teachers
     { id: "market", label: "Marketplace", Icon: ShoppingBag, module: "core", tabs: [
       { label: "Marketplace", page: "Marketplace", route: "/marketplace" },
+    ] },
+    // update 35: Live Classes (module "live", sold separately) — the school's live classrooms, lessons and attendance
+    { id: "live", label: "Live Classes", Icon: Radio, module: "live", tabs: [
+      { label: "Live Classes", page: "Live Classes", route: "/live" },
     ] },
     { id: "exams", label: "Examinations", Icon: MonitorCheck, module: "exams", tabs: [
       { label: "E-Assessments", page: "E-Assessments", route: "/e-assessments" },
@@ -146,6 +150,7 @@ export const STUDENT_HUBS = [
       { label: "Meals & dining", path: "/student/meals" },
       { label: "Leave requests", path: "/student/leave" },
     ] },
+    { id: "s-live", label: "Live Classes", Icon: Radio, module: "live", tabs: [{ label: "Live classes", path: "/student/live" }] }, // update 35
     { id: "s-council", label: "Voting", Icon: Vote, module: "council", tabs: [{ label: "Voting", path: "/student/council" }] },
     { id: "s-profile", label: "Profile", Icon: UserRound, module: "core", badge: "notifications", tabs: [
       { label: "Profile", path: "/student/profile" },
@@ -179,6 +184,8 @@ export const TEACHER_HUBS = [
     // update 27: schemes of work, lesson plans, records of work (the HoD / Deputy review tab shows inside for reviewers)
     { id: "t-profdocs", label: "Professional Documents", Icon: NotebookPen, module: "core", tabs: [{ label: "Professional documents", path: "/teacher/professional-documents" }] },
     // update 33: shop (school's bought papers, ask the office to buy) + the contributor studio (sell your own papers)
+    // update 35: Live Classes — classrooms, live lessons with screen share / board / notes, attendance, selling public classes
+    { id: "t-live", label: "Live Classes", Icon: Radio, module: "live", tabs: [{ label: "Live classes", path: "/teacher/live" }] },
     { id: "t-market", label: "Marketplace", Icon: ShoppingBag, module: "core", tabs: [{ label: "Marketplace", path: "/teacher/marketplace" }] },
     { id: "t-timetable", label: "Timetable", Icon: CalendarClock, module: "timetable", tabs: [{ label: "My timetable", path: "/teacher/timetable" }] },
     { id: "t-practicum", label: "Practicum", Icon: FlaskConical, module: "practicum", tabs: [{ label: "Practicum", path: "/teacher/practicum" }] },

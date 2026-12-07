@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Landmark, Building2, Search, BarChart3, Coins, Lock, ShoppingCart, CheckCircle2, AlertTriangle, RefreshCw,
+  Landmark, Building2, Search, BarChart3, Coins, Lock, ShoppingCart, Radio, CheckCircle2, AlertTriangle, RefreshCw,
   LayoutGrid, FileText, BadgeCheck, Receipt, Undo2, History, ScrollText, Hourglass, GraduationCap, KeyRound, School,
   Wallet, LineChart, ChevronRight, Download, FileDown, Plus, Trash2, Ban, FileType2, Settings2,
 } from "lucide-react";
@@ -9,6 +9,7 @@ import AiFinanceWalletPanel from "../../components/aiMarking/AiFinanceWalletPane
 import AiFinanceAnalyticsPanel from "../../components/aiMarking/AiFinanceAnalyticsPanel";
 import TrialPanel from "../../components/finance/TrialPanel";
 import MarketDesk from "../../components/market/MarketDesk";
+import LiveDesk from "../../components/live/LiveDesk";
 import PageAccessPanel from "../../components/finance/PageAccessPanel";
 import ModulesPanel from "../../components/finance/ModulesPanel";
 import InstitutionTypePanel from "../../components/finance/InstitutionTypePanel";
@@ -563,6 +564,8 @@ function FinanceDashboardPage() {
         Icon={Landmark}
         desc={platformView === "market"
           ? "Contributors marketplace: verify contributors, review every item, orders, refunds and monthly payouts."
+          : platformView === "live"
+          ? "Live Classes: public classes, M-Pesa orders, refunds, monthly teacher payouts and the commission."
           : platformView
           ? "AI marking cost, charges and margin across every institution."
           : selected
@@ -625,6 +628,18 @@ function FinanceDashboardPage() {
             <span style={{ minWidth: 0 }}>
               <span className="fin-inst-name">Contributors marketplace</span>
               <span className="fin-inst-sub">Reviews, orders and payouts</span>
+            </span>
+          </button>
+          {/* Update 35: Live Classes desk (public classes, M-Pesa orders, teacher payouts, commission settings). */}
+          <button
+            type="button"
+            className={`fin-inst${platformView === "live" ? " is-active" : ""}`}
+            onClick={() => { setPlatformView("live"); setMessage(null); }}
+          >
+            <span className="fin-inst-icon"><Radio size={15} /></span>
+            <span style={{ minWidth: 0 }}>
+              <span className="fin-inst-name">Live classes</span>
+              <span className="fin-inst-sub">Classes, orders, payouts, commission</span>
             </span>
           </button>
 
@@ -690,6 +705,7 @@ function FinanceDashboardPage() {
           )}
 
           {platformView === "market" && <MarketDesk api={API} />}
+          {platformView === "live" && <LiveDesk api={API} />}
 
           {platformView === true && (
             <Panel title="AI marking — all institutions" Icon={BarChart3}>

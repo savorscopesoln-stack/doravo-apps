@@ -7,6 +7,10 @@
     <!-- QR check-in, face check-in and the passport photo use the camera; location is used only
          when the school turns on the location check for attendance. Each is asked for when needed. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 1.5.0: Live Classes — the teacher's voice, and a student's when the teacher lets them speak.
+         Asked for only when a live lesson turns the microphone on. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Saving downloads on Android 7 to 9 only (Android 10+ saves to Downloads without it). -->

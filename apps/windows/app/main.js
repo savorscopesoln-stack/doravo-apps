@@ -8,7 +8,7 @@
    again by itself. */
 "use strict";
 
-const { app, BrowserWindow, WebContentsView, Menu, Notification, session, shell, dialog, ipcMain, nativeTheme, screen } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, session, shell, dialog, ipcMain, nativeTheme, screen, desktopCapturer } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { startUpdates, checkForUpdatesNow } = require("./updater");   // update 30: in-app updates
@@ -235,16 +235,29 @@ if (!app.requestSingleInstanceLock()) {
       });
     });
 
-    // Camera (QR and face check-in, passport photo), location (attendance check) and notifications,
-    // for Doravo pages only.
-    const allowed = new Set(["media", "geolocation", "notifications", "clipboard-sanitized-write", "fullscreen", "pointerLock"]);
+    // Camera (QR and face check-in, passport photo), microphone (Live Classes, 1.5.0), location
+    // (attendance check) and notifications, for Doravo pages only.
+    const allowed = new Set(["media", "display-capture", "geolocation", "notifications", "clipboard-sanitized-write", "fullscreen", "pointerLock"]);
     ses.setPermissionRequestHandler((wc, permission, callback, details) => {
       const origin = (details && (details.requestingUrl || details.securityOrigin)) || (wc && wc.getURL()) || "";
       if (!isDoravo(origin) || !allowed.has(permission)) return callback(false);
-      if (permission === "media" && details.mediaTypes && details.mediaTypes.includes("audio") && !details.mediaTypes.includes("video")) return callback(false);
       callback(true);
     });
     ses.setPermissionCheckHandler((_wc, permission, origin) => isDoravo(origin) && allowed.has(permission));
+    // Live Classes (1.5.0): "Share screen" in a live lesson. Electron has no screen picker of its own,
+    // so the system picker is used where Windows offers it, else the first whole screen is shared.
+    try {
+      ses.setDisplayMediaRequestHandler((request, callback) => {
+        const origin = (request && request.securityOrigin) || (request && request.frame && request.frame.url) || "";
+        if (!isDoravo(origin)) return callback({});
+        desktopCapturer.getSources({ types: ["screen", "window"] })
+          .then((sources) => {
+            const pick = sources.find((x) => x.id.startsWith("screen:")) || sources[0];
+            callback(pick ? { video: pick } : {});
+          })
+          .catch(() => callback({}));
+      }, { useSystemPicker: true });
+    } catch { /* older Electron: screen sharing is simply not offered */ }
   };
 
   // ---------------------------------------------------------------- pages and windows

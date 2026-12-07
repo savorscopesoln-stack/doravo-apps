@@ -123,6 +123,18 @@ public class MainActivity extends Activity {
     private WebChromeClient.FileChooserParams fileParams;
     private Uri cameraUri;
     private PermissionRequest pendingWebPermission;
+
+    /** Grants a page's camera / microphone request with whatever the phone allows now (1.5.0). */
+    private boolean grantWeb(PermissionRequest request) {
+        java.util.ArrayList<String> give = new java.util.ArrayList<>();
+        for (String r : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && granted(Manifest.permission.CAMERA)) give.add(r);
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && granted(Manifest.permission.RECORD_AUDIO)) give.add(r);
+        }
+        if (give.isEmpty()) { request.deny(); return false; }
+        request.grant(give.toArray(new String[0]));
+        return true;
+    }
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
     private PendingSave pendingSave;
@@ -784,15 +796,19 @@ public class MainActivity extends Activity {
         public void onPermissionRequest(final PermissionRequest request) {
             ui.post(new Runnable() { public void run() {
                 if (!isDoravo(request.getOrigin())) { request.deny(); return; }
-                boolean video = false;
-                for (String r : request.getResources()) if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) video = true;
-                if (!video) { request.deny(); return; }
-                if (granted(Manifest.permission.CAMERA)) {
-                    request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-                } else {
-                    pendingWebPermission = request;
-                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_WEB);
+                // camera (QR / face check-in, photos, Live Classes) and, from 1.5.0, the microphone (Live Classes)
+                boolean video = false, audio = false;
+                for (String r : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) video = true;
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
                 }
+                if (!video && !audio) { request.deny(); return; }
+                java.util.ArrayList<String> ask = new java.util.ArrayList<>();
+                if (video && !granted(Manifest.permission.CAMERA)) ask.add(Manifest.permission.CAMERA);
+                if (audio && !granted(Manifest.permission.RECORD_AUDIO)) ask.add(Manifest.permission.RECORD_AUDIO);
+                if (ask.isEmpty()) { grantWeb(request); return; }
+                pendingWebPermission = request;
+                requestPermissions(ask.toArray(new String[0]), REQ_CAMERA_WEB);
             }});
         }
 
@@ -1351,8 +1367,7 @@ public class MainActivity extends Activity {
         switch (request) {
             case REQ_CAMERA_WEB:
                 if (pendingWebPermission != null) {
-                    if (ok) pendingWebPermission.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-                    else { pendingWebPermission.deny(); toast("Allow the camera in Settings › Apps › Doravo Core to scan or take photos."); }
+                    if (!grantWeb(pendingWebPermission)) toast("Allow the camera and microphone in Settings › Apps › Doravo Core to use them on Doravo.");
                 }
                 pendingWebPermission = null;
                 break;

@@ -577,9 +577,9 @@ export const GUIDES = [...FIRST_GUIDES, ...MORE_GUIDES, ...DEEP_GUIDES].map((g) 
 export const GUIDE_BY_ID = Object.fromEntries(GUIDES.map((g) => [g.id, g]));
 
 export const CATEGORY_ORDER = {
-  admin: ["Getting started", "Students", "Staff & users", "Exams & results", "Learning (LMS)", "Timetables", "Professional documents", "Marketplace", "Teaching practice", "Attendance & boarding", "Fees", "Messages", "Settings", "My account"],
-  teacher: ["Getting started", "Courses (LMS)", "Marks & reports", "Attendance", "Exams", "Professional documents", "Marketplace", "Timetable", "My account"],
-  student: ["Getting started", "Learning (LMS)", "Results", "Exams", "Timetable", "Attendance", "Fees", "Boarding", "Voting", "My account"],
+  admin: ["Getting started", "Students", "Staff & users", "Exams & results", "Learning (LMS)", "Timetables", "Professional documents", "Marketplace", "Live classes", "Teaching practice", "Attendance & boarding", "Fees", "Messages", "Settings", "My account"],
+  teacher: ["Getting started", "Courses (LMS)", "Marks & reports", "Attendance", "Exams", "Professional documents", "Marketplace", "Live classes", "Timetable", "My account"],
+  student: ["Getting started", "Learning (LMS)", "Live classes", "Results", "Exams", "Timetable", "Attendance", "Fees", "Boarding", "Voting", "My account"],
 };
 
 /* rough time to watch a guide in Show me */

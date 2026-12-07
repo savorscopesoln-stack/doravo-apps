@@ -93,6 +93,11 @@ export const COMPONENT_GROUPS = [
     ["admin", "Student Council", "Voting administration"],
     ["student", "/student/council", "Student: Voting"],
   ] },
+  { module: "live", title: "Live Classes", items: [
+    ["admin", "Live Classes", "Live Classes overview & attendance"],
+    ["teacher", "/teacher/live", "Teacher: Live classes"],
+    ["student", "/student/live", "Student: Live classes"],
+  ] },
   { module: "practicum", title: "Practicum", items: [
     ["admin", "Practicum", "Practicum administration"],
     ["teacher", "/teacher/practicum", "Teacher: Practicum"],

@@ -8,6 +8,8 @@ The site recognises the apps by ` DoravoApp/<version> (Android)` / ` (Windows)` 
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.5.0 (Android versionCode 6) | December 2026 (website update 35) | Live Classes: microphone allowed on Doravo pages in both apps; Windows can share the screen (system picker). See `CHANGES-1.5.0.md`. |
+| 1.4.1 (Windows only) | December 2026 | Fix for the "isDestroyed at BrowserWindow.fit" error on resize; main-process errors go to a log file. See `CHANGES-1.4.1.md`. |
 | 1.4.0 (Android versionCode 5) | December 2026 (website update 31) | Phone / computer notifications with a counter on the app icon / taskbar (no Firebase: the apps ask `GET /api/app-devices/feed` with a device token), sign-in and sign-out empty the Back list, less lag (no offscreen pre-raster, bridge sent once per page, fewer cookie writes, top-bar shine only while loading), our photo faint behind the loading screen, and the loading screen waits until the page's data has arrived. See `CHANGES-1.4.0.md`. |
 | 1.3.0 (Android versionCode 4) | December 2026 | Native polish: pull-to-refresh, bottom messages with actions, haptics, bars that follow the page colour and theme, sliding print window with predictive Back, link menu, full-screen video, offline/back-online notices, new offline page, animated update screen (Android); find in page, window kept on screen, zoom remembered, theme-aware title bar, taskbar download progress, mouse back/forward, Check for updates, shortcuts (Windows). See `CHANGES-1.3.0.md`. |
 | 1.2.0 (Android versionCode 3) | December 2026 (update 30) | In-app updater: new versions download in the background and install when the app is closed (Android: after leaving it). Downloads moved from Drive to GitHub Releases. |

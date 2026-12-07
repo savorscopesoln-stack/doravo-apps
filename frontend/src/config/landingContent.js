@@ -127,6 +127,7 @@ export const FEATURE_INDEX = [
   { slug: "boarding", name: "Boarding & welfare", icon: "home", short: "Leave-out requests, gate passes scanned out and back in, single-use meal codes and kitchen records.", chips: ["Leave-out", "Gate", "Meals"] },
   { slug: "student-elections", name: "Student elections", icon: "vote", short: "Online student council elections: applications, voter conditions, live turnout and results.", chips: ["Applications", "Voting", "Results"] },
   { slug: "practicum", name: "Practicum", icon: "clipboard", short: "Teaching practice and attachment for colleges: placements, assessments and records in one place.", chips: ["Teaching practice", "Assessments"] },
+  { slug: "live-classes", name: "Live classes", icon: "play", short: "Teach live online: screen sharing, a shared whiteboard, notes shown page by page, polls and attendance. Sell your own classes to the public.", chips: ["Screen sharing", "Whiteboard", "Attendance", "Sell classes"] },
   { slug: "timetabling", name: "Timetabling", icon: "clock", short: "A class timetable generated without clashes, a course bulletin where students register for units, and the paper exam timetable.", chips: ["Timetable generator", "Course registration", "Exam timetable"] },
 ];
 

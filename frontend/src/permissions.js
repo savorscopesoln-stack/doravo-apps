@@ -17,6 +17,7 @@ export const PAGES = [
   { key: "Timetable",        label: "Timetabling",       route: "/timetable" },
   { key: "Professional Documents", label: "Professional Documents", route: "/professional-documents" },
   { key: "Marketplace",      label: "Marketplace",       route: "/marketplace" },
+  { key: "Live Classes",     label: "Live Classes",      route: "/live" },
   { key: "Registration",     label: "Registration",      route: "/registration" },
   { key: "Users",            label: "Users",              route: "/Users" },
   { key: "Password Reset",   label: "Password Reset",    route: "/password-reset" },

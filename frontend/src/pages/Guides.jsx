@@ -12,7 +12,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Award, BarChart3, Bell, BookOpen, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChefHat, ChevronDown, ClipboardList, Compass, DoorOpen, FileSpreadsheet, Fingerprint, FileText, FolderDown, Globe, GraduationCap, HelpCircle, IdCard, KeyRound, Landmark, Layers, LayoutGrid, Library, LifeBuoy, LineChart, Link2, ListChecks, Lock, Mail, MapPin, Megaphone, MessageSquare, MonitorCheck, MousePointerClick, NotebookPen, PenLine, PenSquare, Play, Receipt, Route, ScanLine, School, Search, Send, Settings, ShieldCheck, Sparkles, Table2, Target, Trophy, UserCheck, UserPlus, UserRound, Users, Utensils, Vote, Wallet, WifiOff, X,
+  Award, Radio, BarChart3, Bell, BookOpen, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChefHat, ChevronDown, ClipboardList, Compass, DoorOpen, FileSpreadsheet, Fingerprint, FileText, FolderDown, Globe, GraduationCap, HelpCircle, IdCard, KeyRound, Landmark, Layers, LayoutGrid, Library, LifeBuoy, LineChart, Link2, ListChecks, Lock, Mail, MapPin, Megaphone, MessageSquare, MonitorCheck, MousePointerClick, NotebookPen, PenLine, PenSquare, Play, Receipt, Route, ScanLine, School, Search, Send, Settings, ShieldCheck, Sparkles, Table2, Target, Trophy, UserCheck, UserPlus, UserRound, Users, Utensils, Vote, Wallet, WifiOff, X,
 } from "lucide-react";
 import { Screen, PageHeader, EmptyState } from "../components/dashboard/DashboardKit";
 import { GUIDES, GUIDE_BY_ID, CATEGORY_ORDER, guideMinutes } from "../guides/guides";
@@ -24,7 +24,7 @@ import useGuidesEnabled from "../guides/useGuidesEnabled";
 import useInstitutionProfile from "../hooks/useInstitutionProfile";
 import { profileAllowsTab } from "../utils/institutionProfile";
 
-const ICONS = { Award, BarChart3, Bell, BookOpen, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChefHat, ClipboardList, Compass, DoorOpen, FileSpreadsheet, Fingerprint, FileText, FolderDown, Globe, GraduationCap, HelpCircle, IdCard, KeyRound, Landmark, Layers, LayoutGrid, Library, LineChart, Link2, ListChecks, Lock, Mail, MapPin, Megaphone, MessageSquare, MonitorCheck, NotebookPen, PenLine, PenSquare, Receipt, Route, ScanLine, School, Search, Send, Settings, ShieldCheck, Sparkles, Table2, Target, Trophy, UserCheck, UserPlus, UserRound, Users, Utensils, Vote, Wallet, WifiOff };
+const ICONS = { Radio, Award, BarChart3, Bell, BookOpen, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChefHat, ClipboardList, Compass, DoorOpen, FileSpreadsheet, Fingerprint, FileText, FolderDown, Globe, GraduationCap, HelpCircle, IdCard, KeyRound, Landmark, Layers, LayoutGrid, Library, LineChart, Link2, ListChecks, Lock, Mail, MapPin, Megaphone, MessageSquare, MonitorCheck, NotebookPen, PenLine, PenSquare, Receipt, Route, ScanLine, School, Search, Send, Settings, ShieldCheck, Sparkles, Table2, Target, Trophy, UserCheck, UserPlus, UserRound, Users, Utensils, Vote, Wallet, WifiOff };
 const readUser = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
 const lc = (s) => String(s || "").toLowerCase().replace(/\/+$/, "");
 

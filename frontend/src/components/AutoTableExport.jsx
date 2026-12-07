@@ -24,7 +24,7 @@ import { downloadCsv, downloadPdf, tableToData, defaultFilename } from "../utils
 ========================================================================= */
 
 const SKIP_EXACT = new Set(["/", "/login", "/contribute", "/register", "/unauthorized", "/report-download", "/force-password-change", "/complete-profile"]);
-const SKIP_PREFIX = ["/features/", "/plans", "/take-assessment", "/student", "/teacher", "/r/", "/t/", "/g/"];
+const SKIP_PREFIX = ["/features/", "/plans", "/take-assessment", "/student", "/teacher", "/r/", "/t/", "/g/", "/learn"];
 
 const readUser = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };
 const isAdminSide = (path) => {

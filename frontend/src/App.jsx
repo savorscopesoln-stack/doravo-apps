@@ -133,6 +133,11 @@ import {
   Marketplace,
   TeacherMarketplace,
   ContributorPortal,
+  AdminLive,
+  TeacherLive,
+  StudentLive,
+  LiveRoomPage,
+  LearnPortal,
   TeacherMarkingLeaderboard,
   ExamRoom,
   Invigilation,
@@ -520,6 +525,11 @@ export default function App() {
       <Route path="/f/:school/:code" element={<PublicFeeStructure />} />
       {/* BECOME A CONTRIBUTOR — independent teachers sign up, write, submit and track earnings (own login, update 33) */}
       <Route path="/contribute" element={<ContributorPortal />} />
+      {/* LIVE CLASSES FOR THE PUBLIC (update 35): catalogue, class pages, learner sign-up, M-Pesa, my classes, the live lesson (own login) */}
+      <Route path="/learn" element={<LearnPortal />} />
+      <Route path="/learn/my" element={<LearnPortal />} />
+      <Route path="/learn/class/:id" element={<LearnPortal />} />
+      <Route path="/learn/room/:id" element={<LiveRoomPage audience="public" />} />
 
       {/* UNAUTHORIZED */}
       <Route
@@ -921,6 +931,23 @@ export default function App() {
         element={
           <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.MODULE_ADMIN, ROLES.SUB_ADMIN, ROLES.SUB_ADMIN_2]} page="Marketplace">
             <Marketplace />
+          </ProtectedRoute>
+        }
+      />
+      {/* Live Classes (module "live", update 35): the office overview + the live lesson for any signed-in school user. */}
+      <Route
+        path="/live"
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.MODULE_ADMIN, ROLES.SUB_ADMIN, ROLES.SUB_ADMIN_2]} page="Live Classes">
+            <AdminLive />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/live/room/:id"
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.MODULE_ADMIN, ROLES.SUB_ADMIN, ROLES.SUB_ADMIN_2, ROLES.TEACHER, ROLES.STUDENT]}>
+            <LiveRoomPage audience="school" />
           </ProtectedRoute>
         }
       />
@@ -1383,6 +1410,7 @@ export default function App() {
         <Route path="timetable" element={<TeacherTimetable />} />
         <Route path="professional-documents" element={<TeacherProfDocs />} />
         <Route path="marketplace" element={<TeacherMarketplace />} />
+        <Route path="live" element={<TeacherLive />} />
         <Route
           path="marking-leaderboard"
           element={<ExamThemeScope><TeacherMarkingLeaderboard /></ExamThemeScope>}
@@ -1517,6 +1545,9 @@ export default function App() {
           path="notifications"
           element={<StudentNotifications />}
         />
+
+        {/* update 35: Live Classes (module "live") */}
+        <Route path="live" element={<StudentLive />} />
 
         <Route
           path="fees"

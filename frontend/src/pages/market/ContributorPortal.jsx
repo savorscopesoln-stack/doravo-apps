@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import axios from "axios";
-import { Store, LogOut, CheckCircle2 } from "lucide-react";
+import { Store, LogOut, CheckCircle2, Radio, FileText } from "lucide-react";
 import { BASE_URL } from "../../api";
-import { AuthScreen, Button, PasswordField, Screen, PageHeader, ConfirmProvider } from "../../components/dashboard/DashboardKit";
+import { AuthScreen, Button, PasswordField, Screen, PageHeader, ConfirmProvider, Tabs } from "../../components/dashboard/DashboardKit";
+import LiveManager from "../../components/live/LiveManager";
 import ContributorStudio from "../../components/market/ContributorStudio";
 import { MarketStyles, Field } from "../../components/market/marketShared";
 import { errText } from "../../components/market/marketUtil";
@@ -16,6 +17,7 @@ import { errText } from "../../components/market/marketUtil";
    a school API.
 ========================================================================= */
 const KEY = "mkt_token";
+const creatorRoomPath = (sessionId) => `/learn/room/${sessionId}?as=creator`;
 const readToken = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
 
 export default function ContributorPortal() {
@@ -29,6 +31,8 @@ export default function ContributorPortal() {
     });
     return a;
   }, []);
+  const [part, setPart] = useState(() => (typeof window !== "undefined" && window.location.hash === "#live" ? "live" : "papers"));
+  const pick = (k) => { setPart(k); try { window.history.replaceState(null, "", k === "live" ? "#live" : window.location.pathname); } catch { /* ignore */ } };
   const signIn = (t) => { localStorage.setItem(KEY, t); setToken(t); };
   const signOutC = () => { localStorage.removeItem(KEY); setToken(""); };
 
@@ -36,9 +40,13 @@ export default function ContributorPortal() {
   return (
     <ConfirmProvider>
       <Screen>
-        <PageHeader title="Doravo contributor studio" Icon={Store} desc="Write papers with marking schemes, submit them for review and track your earnings."
+        <PageHeader title="Doravo contributor studio" Icon={Store} desc="Write papers with marking schemes, sell live classes at your own price, and track your earnings."
           actions={<Button Icon={LogOut} onClick={signOutC}>Sign out</Button>} />
-        <ContributorStudio api={api} kind="independent" />
+        {/* update 35: live classes sold to the public (80 % to the teacher) */}
+        <div style={{ marginBottom: 14 }}>
+          <Tabs value={part} onChange={pick} tabs={[{ key: "papers", label: "Papers", Icon: FileText }, { key: "live", label: "Live classes", Icon: Radio }]} />
+        </div>
+        {part === "live" ? <LiveManager api={api} roomPath={creatorRoomPath} /> : <ContributorStudio api={api} kind="independent" />}
       </Screen>
     </ConfirmProvider>
   );

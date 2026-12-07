@@ -85,7 +85,7 @@ function setBody(html, body, routePath) {
 /* ---------------- sitemap + llms files ---------------- */
 function seoFiles({ SITE_URL, LAST_UPDATED, DEFINITION, PROOF_LINE, FACTS, FAQS, FEATURE_PAGES, PLANS_PAGE, PLANS, SITE, APP_DOWNLOADS = [], APP_VERSION = "" }) {
   const abs = (u) => (u.startsWith("/") ? SITE_URL + u : u);
-  const pages = [{ path: "/", priority: "1.0" }, ...FEATURE_PAGES.map((p) => ({ path: p.path, priority: "0.8" })), { path: PLANS_PAGE.path, priority: "0.7" }];
+  const pages = [{ path: "/", priority: "1.0" }, ...FEATURE_PAGES.map((p) => ({ path: p.path, priority: "0.8" })), { path: PLANS_PAGE.path, priority: "0.7" }, { path: "/learn", priority: "0.7" }]; // update 35: the public live-classes catalogue (an app page, not prerendered)
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map((p) => `  <url>

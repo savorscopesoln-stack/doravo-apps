@@ -36,7 +36,7 @@ const NAV = [
 const MENU = [
   ["Platform", [["Overview", "/#overview"], ["All features", "/#modules"], ["Plans", "/plans"], ["Security", "/#security"], ["FAQ", "/#faq"]]],
   ["Features", FEATURE_INDEX.map((f) => [f.name, `/features/${f.slug}`])],
-  ["Get started", [["How it works", "/#how-it-works"], ["Download the apps", "/#download"], ["Teachers: sell your papers", "/contribute"], ["Contact", "/#contact"]]],
+  ["Get started", [["How it works", "/#how-it-works"], ["Download the apps", "/#download"], ["Live classes for learners", "/learn"], ["Teachers: sell your papers", "/contribute"], ["Teachers: sell live classes", "/contribute#live"], ["Contact", "/#contact"]]],
 ];
 
 export function SiteHeader() {

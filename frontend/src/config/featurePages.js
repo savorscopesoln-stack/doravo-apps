@@ -352,6 +352,39 @@ const PAGES = [
     preview: "students",
     related: ["report-cards", "online-exams", "lms"],
   },
+  {
+    slug: "live-classes",
+    title: "Live Online Classes for Schools and Teachers in Kenya | Doravo Core",
+    desc: "Teach live online classes with screen sharing, a shared whiteboard, notes shown page by page, polls, hand raising and automatic attendance. Schools teach their own students; teachers sell classes to the public with M-Pesa.",
+    kicker: "Live Classes",
+    h1: "Live online classes that work on Kenyan internet.",
+    lede: "Doravo Live Classes lets a teacher open a classroom, share notes, show their screen and teach live while students watch, chat, raise hands and answer polls. Notes and the whiteboard are drawn on each student's own device instead of being sent as video, so lessons stay sharp on a weak connection and use far fewer bundles.",
+    question: "How do live classes work in Doravo Core?",
+    answer: "A teacher creates a classroom, adds notes and schedules lessons. When the lesson starts, students join from the browser or the Doravo app. The teacher's camera, voice and screen go through a fast relay to every student in real time, while notes, the whiteboard, chat and polls travel as tiny messages. Attendance is taken automatically. Schools that buy the module teach their own students free; verified teachers can also sell public classes at their own price and Doravo pays them 80% of every payment.",
+    facts: [["Module", "Live Classes (sold separately)"], ["For", "Schools, colleges and independent teachers"], ["Payments", "M-Pesa, teacher keeps 80%"], ["Recording", "Not recorded; the recap keeps the board, chat and polls"]],
+    highlights: [
+      ["Screen and camera", "Share a screen, a window or a tab, with the teacher's camera in a corner.", "monitor"],
+      ["Notes page by page", "Present PDF or picture notes and write on them; students can download them if you allow it.", "fileCheck"],
+      ["Shared whiteboard", "Unlimited boards; invite students to draw and solve on the board.", "pen"],
+      ["Hands, polls and quizzes", "Students raise hands, ask questions, react and answer polls with the right answer revealed.", "chart"],
+      ["Data saver", "One tap turns off cameras for students on weak connections or small bundles.", "wifiOff"],
+      ["Automatic attendance", "Minutes present for every student, with reports for the school office.", "calendar"],
+    ],
+    steps: [
+      ["Create a classroom", "Choose the classes or students who may join, or set a price for a public class."],
+      ["Add notes and lessons", "Upload notes and schedule lessons once or every week. Students are notified."],
+      ["Teach live", "Start the lesson, share your screen, notes or the board, and let students speak when they raise a hand."],
+      ["Recap and attendance", "When you end the lesson, the board pages, chat and poll results are saved and attendance is ready."],
+    ],
+    faqs: [
+      ["Is Live Classes included in our plan?", "Live Classes is a separate module. A school that buys it lets every teacher teach their own students free of charge."],
+      ["Can a teacher sell classes to the public?", "Yes. A verified Doravo teacher sets their own price (one payment, monthly or per lesson). Learners pay by M-Pesa and the teacher receives 80%, paid monthly."],
+      ["Are lessons recorded?", "No. Video is sent live and never stored. Only the notes, attendance and the lesson recap (board pages, chat and poll results) are kept."],
+      ["Does it work on a phone?", "Yes. Students join from a phone browser or the Doravo app. Data saver keeps the sound, notes and board smooth on a weak connection."],
+    ],
+    preview: "lms",
+    related: ["lms", "online-exams", "attendance"],
+  },
 ];
 
 export const FEATURE_PAGES = PAGES.map((p) => ({ ...base[p.slug], ...p, path: `/features/${p.slug}` }));

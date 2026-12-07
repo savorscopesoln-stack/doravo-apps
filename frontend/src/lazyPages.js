@@ -137,6 +137,12 @@ export const ProfessionalDocuments = lazyPage(() => import("./pages/profDocs/Pro
 export const Marketplace = lazyPage(() => import("./pages/market/Marketplace"));
 export const TeacherMarketplace = lazyPage(() => import("./pages/market/TeacherMarketplace"));
 export const ContributorPortal = lazyPage(() => import("./pages/market/ContributorPortal"));
+// update 35: Live Classes
+export const AdminLive = lazyPage(() => import("./pages/live/AdminLive"));
+export const TeacherLive = lazyPage(() => import("./pages/live/TeacherLive"));
+export const StudentLive = lazyPage(() => import("./pages/live/StudentLive"));
+export const LiveRoomPage = lazyPage(() => import("./pages/live/LiveRoomPage"));
+export const LearnPortal = lazyPage(() => import("./pages/live/LearnPortal"));
 export const TeacherMarkingLeaderboard = lazyPage(() => import("./pages/teacher/TeacherMarkingLeaderboard"));
 export const Fees = lazyPage(() => import("./pages/Fees"));
 export const StudentFees = lazyPage(() => import("./pages/Student/StudentFees"));
