@@ -12,7 +12,7 @@ import { useNavigate } from "react-router-dom";
 import {
   NotebookPen,
   FileDown, Search, FileText, FileSpreadsheet, Table2, BarChart3, GraduationCap, Wallet, CalendarCheck,
-  Users, Vote, ArrowRight,
+  Users, Vote, ArrowRight, ShoppingBag,
 } from "lucide-react";
 import API from "../api";
 import { Screen, PageHeader, Panel, Button, Tabs, Toast, EmptyState } from "../components/dashboard/DashboardKit";
@@ -141,6 +141,7 @@ const GROUPS = [
   { key: "teaching", label: "Teaching documents", Icon: NotebookPen },
   { key: "students", label: "Students and staff", Icon: Users },
   { key: "fees", label: "Fees", Icon: Wallet },
+  { key: "market", label: "Marketplace", Icon: ShoppingBag },
   { key: "attendance", label: "Attendance and boarding", Icon: CalendarCheck },
   { key: "graduation", label: "Graduation", Icon: GraduationCap },
   { key: "voting", label: "Voting and ranks", Icon: Vote },
@@ -224,6 +225,23 @@ const REPORTS = [
     id: "prof-docs-open", group: "teaching", page: "Professional Documents", title: "Schemes of work, lesson plans and records of work", tag: "Professional documents",
     desc: "Each teacher's documents download from the Professional documents page as PDF, Word or Excel, with the approval stamp once approved.",
     link: "/professional-documents", linkLabel: "Open professional documents",
+  },
+
+  /* Contributors marketplace (update 33) */
+  {
+    id: "market-purchases", group: "market", page: "Marketplace", title: "Marketplace purchases", tag: "Marketplace",
+    desc: "Every marketplace order with its M-Pesa receipt and who bought it, the total paid, and the papers in the school library with their licence numbers and how often each was used.",
+    fields: [
+      { key: "from", label: "From", type: "date", optional: true },
+      { key: "to", label: "To", type: "date", optional: true },
+    ],
+    formats: ["pdf", "excel"],
+    run: (v, fmt) => serverFile(`/market/shop/report/${fmt}`, { from: v.from || undefined, to: v.to || undefined }, `marketplace-purchases.${fmt === "excel" ? "xlsx" : "pdf"}`),
+  },
+  {
+    id: "market-papers", group: "market", page: "Marketplace", title: "Bought papers and marking schemes", tag: "Marketplace",
+    desc: "Each bought paper and its marking scheme download from the Marketplace library as PDF or Word with the school letterhead.",
+    link: "/marketplace", linkLabel: "Open the marketplace",
   },
 
   /* students and staff */

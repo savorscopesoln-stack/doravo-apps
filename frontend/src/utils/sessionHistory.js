@@ -26,7 +26,7 @@ export const EPOCH_KEY = "dv:epoch";
 export const WHO_KEY = "dv:epoch-who";
 
 /* Pages anyone may open without signing in. */
-const PUBLIC = [/^\/$/, /^\/login\/?$/, /^\/features(\/|$)/, /^\/plans\/?$/, /^\/report-download\/?$/, /^\/r\//, /^\/t\//, /^\/g\//, /^\/verify\//, /^\/f\//, /^\/take-assessment(\/|$)/, /^\/unauthorized\/?$/];
+const PUBLIC = [/^\/$/, /^\/login\/?$/, /^\/contribute\/?$/, /^\/features(\/|$)/, /^\/plans\/?$/, /^\/report-download\/?$/, /^\/r\//, /^\/t\//, /^\/g\//, /^\/verify\//, /^\/f\//, /^\/take-assessment(\/|$)/, /^\/unauthorized\/?$/];
 export const isPublicPath = (p) => PUBLIC.some((re) => re.test(String(p || "/")));
 
 const rnd = () => `${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;

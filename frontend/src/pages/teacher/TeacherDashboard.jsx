@@ -9,8 +9,9 @@ import {
   Download, Percent, TrendingUp, TrendingDown, CheckCircle2, Users, ClipboardList, BarChart3, Trophy, LifeBuoy,
 } from "lucide-react";
 import {
-  MetricStrip, Panel, Button, Badge, EmptyState, Skeleton, ProgressBar, greeting, useDashboardStyles,
+  MetricStrip, Panel, Button, Badge, EmptyState, Skeleton, ProgressBar, useDashboardStyles,
 } from "../../components/dashboard/DashboardKit";
+import TeacherOverview from "../../components/dashboard/TeacherOverview";
 
 const getGrade = (score) => {
   if (score >= 80) return "Distinction";
@@ -209,10 +210,13 @@ export default function TeacherReports() {
 
   return (
     <div className="dc-page">
+      {/* update 34: overview — classes, trend, grade spread, learners, to-do, documents, attendance */}
+      <TeacherOverview firstName={firstName} />
+
       <header className="dc-hero dc-rise" style={{ "--d": 0 }}>
         <div>
-          <div className="dc-eyebrow">{greeting()}, {firstName}</div>
-          <h1 className="dc-h1">Class performance</h1>
+          <div className="dc-eyebrow">Assessment report</div>
+          <h2 className="dc-h1" style={{ fontSize: "1.45rem" }}>Class performance</h2>
           <p className="dc-lede">
             {activeSubject ? activeSubject : "No subject selected"}
             {selectedAssessment ? ` · ${selectedAssessment.title}` : ""}

@@ -11,6 +11,7 @@ import {
   MetricStrip, Panel, Button, Badge, ProgressBar, EmptyState, Skeleton,
   greeting, longDate, useDashboardStyles,
 } from "../../components/dashboard/DashboardKit";
+import StudentInsights from "../../components/dashboard/StudentInsights";
 
 /* KNEC grading */
 const getKnecGrade = (score = 0) => {
@@ -212,6 +213,9 @@ export default function StudentDashboard() {
       )}
 
       <MetricStrip items={metrics} loading={loading} delay={2} />
+
+      {/* update 34: progress, subject averages, mark spread, attendance and fees charts */}
+      <StudentInsights pageOn={pageOn} />
 
       {/* update 9: the install prompt is the InstallBanner line under the NavBar (App.jsx) */}
 

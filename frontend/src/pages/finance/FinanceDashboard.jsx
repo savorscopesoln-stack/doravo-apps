@@ -8,6 +8,7 @@ import API from "../../api";
 import AiFinanceWalletPanel from "../../components/aiMarking/AiFinanceWalletPanel";
 import AiFinanceAnalyticsPanel from "../../components/aiMarking/AiFinanceAnalyticsPanel";
 import TrialPanel from "../../components/finance/TrialPanel";
+import MarketDesk from "../../components/market/MarketDesk";
 import PageAccessPanel from "../../components/finance/PageAccessPanel";
 import ModulesPanel from "../../components/finance/ModulesPanel";
 import InstitutionTypePanel from "../../components/finance/InstitutionTypePanel";
@@ -560,7 +561,9 @@ function FinanceDashboardPage() {
       <PageHeader
         title="Finance"
         Icon={Landmark}
-        desc={platformView
+        desc={platformView === "market"
+          ? "Contributors marketplace: verify contributors, review every item, orders, refunds and monthly payouts."
+          : platformView
           ? "AI marking cost, charges and margin across every institution."
           : selected
             ? [instName, institutionProfile?.email, institutionProfile?.phone].filter(Boolean).join(" · ")
@@ -603,13 +606,25 @@ function FinanceDashboardPage() {
         <Panel title="Institutions" Icon={Building2} className="fin-side" bodyStyle={{ paddingTop: 4 }}>
           <button
             type="button"
-            className={`fin-inst${platformView ? " is-active" : ""}`}
+            className={`fin-inst${platformView === true ? " is-active" : ""}`}
             onClick={() => { setPlatformView(true); setMessage(null); }}
           >
             <span className="fin-inst-icon"><BarChart3 size={15} /></span>
             <span style={{ minWidth: 0 }}>
               <span className="fin-inst-name">AI marking — all institutions</span>
               <span className="fin-inst-sub">Cost, charges and margin</span>
+            </span>
+          </button>
+          {/* Update 33: Doravo Contributors Marketplace desk (moderation, orders, payouts). */}
+          <button
+            type="button"
+            className={`fin-inst${platformView === "market" ? " is-active" : ""}`}
+            onClick={() => { setPlatformView("market"); setMessage(null); }}
+          >
+            <span className="fin-inst-icon"><ShoppingCart size={15} /></span>
+            <span style={{ minWidth: 0 }}>
+              <span className="fin-inst-name">Contributors marketplace</span>
+              <span className="fin-inst-sub">Reviews, orders and payouts</span>
             </span>
           </button>
 
@@ -674,7 +689,9 @@ function FinanceDashboardPage() {
             </div>
           )}
 
-          {platformView && (
+          {platformView === "market" && <MarketDesk api={API} />}
+
+          {platformView === true && (
             <Panel title="AI marking — all institutions" Icon={BarChart3}>
               <AiFinanceAnalyticsPanel api={API} />
             </Panel>

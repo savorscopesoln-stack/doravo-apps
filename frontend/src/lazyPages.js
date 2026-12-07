@@ -134,6 +134,9 @@ export const TeacherPracticum = lazyPage(() => import("./pages/teacher/TeacherPr
 export const TeacherTimetable = lazyPage(() => import("./pages/teacher/TeacherTimetable"));
 export const TeacherProfDocs = lazyPage(() => import("./pages/teacher/TeacherProfDocs"));
 export const ProfessionalDocuments = lazyPage(() => import("./pages/profDocs/ProfessionalDocuments"));
+export const Marketplace = lazyPage(() => import("./pages/market/Marketplace"));
+export const TeacherMarketplace = lazyPage(() => import("./pages/market/TeacherMarketplace"));
+export const ContributorPortal = lazyPage(() => import("./pages/market/ContributorPortal"));
 export const TeacherMarkingLeaderboard = lazyPage(() => import("./pages/teacher/TeacherMarkingLeaderboard"));
 export const Fees = lazyPage(() => import("./pages/Fees"));
 export const StudentFees = lazyPage(() => import("./pages/Student/StudentFees"));

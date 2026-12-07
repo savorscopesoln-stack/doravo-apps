@@ -16,6 +16,7 @@ import {
   useShellHeaderRight, MetricStrip, Panel, Button, Badge, ProgressBar, EmptyState,
   Skeleton, Toast, greeting, longDate,
 } from "../components/dashboard/DashboardKit";
+import AdminInsights from "../components/dashboard/AdminInsights";
 
 /* The sidebar and top bar come from components/dashboard/AdminLayout.jsx (shared by every admin page). */
 const ROUTES = {
@@ -446,6 +447,8 @@ function Dashboard() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {canSee("Students") && <Button Icon={Users} onClick={() => navigate(ROUTES.Students)}>Students</Button>}
             {canSee("Reports") && <Button Icon={FolderOpen} onClick={() => navigate(ROUTES.Reports)}>Reports</Button>}
+            {canSee("Fees") && <Button Icon={Wallet} onClick={() => navigate(ROUTES.Fees)}>Fees</Button>}
+            {canSee("Notifications") && <Button Icon={Bell} onClick={() => navigate(ROUTES.Notifications)}>Send a notice</Button>}
           </div>
         </header>
 
@@ -458,6 +461,9 @@ function Dashboard() {
         )}
 
         <MetricStrip items={metrics} loading={statsLoading} delay={1} />
+
+        {/* update 34: approvals, fee collection, attendance, enrolment, performance and recent activity */}
+        <AdminInsights canSee={canSee} />
 
         <div className="dc-grid dc-grid-main">
           {/* ── Graduation records ── */}

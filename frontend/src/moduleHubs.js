@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, UserRound, MonitorCheck, FolderOpen, DoorOpen, FlaskConical,
-  CalendarCheck, Settings, Vote, Receipt, BookOpen, Globe, BarChart3, Wallet, Utensils, PenSquare, CalendarClock, LifeBuoy, NotebookPen,
+  CalendarCheck, Settings, Vote, Receipt, BookOpen, Globe, BarChart3, Wallet, Utensils, PenSquare, CalendarClock, LifeBuoy, NotebookPen, ShoppingBag,
 } from "lucide-react";
 
 /* =========================================================================
@@ -54,6 +54,10 @@ export const ADMIN_HUBS = [
       { label: "CBET mark sheet", page: "Reports", route: "/cbet-marks", needs: "cbet" },
       // update 27: schemes of work, lesson plans and records of work (review queue, submission report, library)
       { label: "Professional documents", page: "Professional Documents", route: "/professional-documents" },
+    ] },
+    // update 33: Doravo Contributors Marketplace — buy exams, assignments and question sets from verified teachers
+    { id: "market", label: "Marketplace", Icon: ShoppingBag, module: "core", tabs: [
+      { label: "Marketplace", page: "Marketplace", route: "/marketplace" },
     ] },
     { id: "exams", label: "Examinations", Icon: MonitorCheck, module: "exams", tabs: [
       { label: "E-Assessments", page: "E-Assessments", route: "/e-assessments" },
@@ -174,6 +178,8 @@ export const TEACHER_HUBS = [
     ] },
     // update 27: schemes of work, lesson plans, records of work (the HoD / Deputy review tab shows inside for reviewers)
     { id: "t-profdocs", label: "Professional Documents", Icon: NotebookPen, module: "core", tabs: [{ label: "Professional documents", path: "/teacher/professional-documents" }] },
+    // update 33: shop (school's bought papers, ask the office to buy) + the contributor studio (sell your own papers)
+    { id: "t-market", label: "Marketplace", Icon: ShoppingBag, module: "core", tabs: [{ label: "Marketplace", path: "/teacher/marketplace" }] },
     { id: "t-timetable", label: "Timetable", Icon: CalendarClock, module: "timetable", tabs: [{ label: "My timetable", path: "/teacher/timetable" }] },
     { id: "t-practicum", label: "Practicum", Icon: FlaskConical, module: "practicum", tabs: [{ label: "Practicum", path: "/teacher/practicum" }] },
     { id: "t-students", label: "Students", Icon: Users, module: "core", tabs: [{ label: "Students", path: "/teacher/students" }] },

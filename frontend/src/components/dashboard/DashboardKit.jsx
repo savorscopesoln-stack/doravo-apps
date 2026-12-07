@@ -291,7 +291,7 @@ html:has(.dc-app[data-theme='dark']), html:has(.dc-app[data-theme='dark']) body 
 .dc-avatar.has-photo { background: var(--hover); box-shadow: 0 0 0 1.5px var(--card, var(--bg)), 0 0 0 3px var(--primary-tint); }
 .dc-avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; opacity: 0; transition: opacity .35s ease; }
 .dc-avatar-img[data-on='true'] { opacity: 1; }
-.dc-top-avatar { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; flex-shrink: 0; transition: transform .12s ease; }
+.dc-top-avatar { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; flex-shrink: 0; transition: transform .12s ease; }
 .dc-top-avatar:hover .dc-avatar { box-shadow: 0 0 0 1.5px var(--card, var(--bg)), 0 0 0 3px var(--primary); }
 .dc-top-avatar:active { transform: scale(.94); }
 .dc-top-avatar:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -591,6 +591,12 @@ html:has(.dc-app[data-theme='dark']), html:has(.dc-app[data-theme='dark']) body 
 .dc-alert { display: flex; align-items: center; gap: 10px; padding: 11px 14px; margin-bottom: 20px; border-radius: var(--radius-sm); font-size: 13.5px; color: var(--text);
   background: var(--destructive-tint); border: 1px solid color-mix(in srgb, var(--destructive) 30%, transparent); animation: dcSlideDown .3s var(--ease) both; }
 .dc-alert > svg { color: var(--destructive); flex-shrink: 0; }
+.dc-alert[data-tone="success"] { background: var(--success-tint); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
+.dc-alert[data-tone="success"] > svg { color: var(--success); }
+.dc-alert[data-tone="info"] { background: var(--info-tint, var(--muted)); border-color: color-mix(in srgb, var(--info, var(--primary)) 30%, transparent); }
+.dc-alert[data-tone="info"] > svg { color: var(--info, var(--primary)); }
+.dc-alert[data-tone="warning"] { background: var(--warning-tint); border-color: color-mix(in srgb, var(--warning) 30%, transparent); }
+.dc-alert[data-tone="warning"] > svg { color: var(--warning); }
 
 /* empty + skeleton */
 .dc-empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 36px 16px; }
@@ -1379,7 +1385,7 @@ export function AppShell({
               title={collapsed ? `${user.name || ""} · ${user.meta || ""}` : undefined}
               aria-label={`Signed in as ${user.name || "user"}. Open profile.`}
             >
-              <Avatar name={user.name} photo={photo.url} thumb={photo.thumb} />
+              <Avatar name={user.name} photo={photo.url} thumb={photo.thumb} size={38} />
               <span className="dc-fade-label" style={{ minWidth: 0, flex: 1 }}>
                 <div className="dc-user-name">{user.name || "User"}</div>
                 {user.meta && <div className="dc-user-meta">{user.meta}</div>}
@@ -1448,7 +1454,7 @@ export function AppShell({
                 title={user.name ? `${user.name} · Profile` : "Profile"}
                 aria-label={`Signed in as ${user.name || "user"}. Open profile.`}
               >
-                <Avatar name={user.name} photo={photo.url} thumb={photo.thumb} size={32} />
+                <Avatar name={user.name} photo={photo.url} thumb={photo.thumb} size={42} />
               </button>
             )}
           </div>

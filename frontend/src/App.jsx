@@ -130,6 +130,9 @@ import {
   TeacherTimetable,
   TeacherProfDocs,
   ProfessionalDocuments,
+  Marketplace,
+  TeacherMarketplace,
+  ContributorPortal,
   TeacherMarkingLeaderboard,
   ExamRoom,
   Invigilation,
@@ -515,6 +518,8 @@ export default function App() {
       <Route path="/verify/receipt/:school/:code?" element={<VerifyReceipt />} />
       <Route path="/verify/doc/:school/:code?" element={<VerifyDocument />} />
       <Route path="/f/:school/:code" element={<PublicFeeStructure />} />
+      {/* BECOME A CONTRIBUTOR — independent teachers sign up, write, submit and track earnings (own login, update 33) */}
+      <Route path="/contribute" element={<ContributorPortal />} />
 
       {/* UNAUTHORIZED */}
       <Route
@@ -907,6 +912,15 @@ export default function App() {
         element={
           <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.MODULE_ADMIN, ROLES.SUB_ADMIN, ROLES.SUB_ADMIN_2]} page="Professional Documents">
             <ProfessionalDocuments />
+          </ProtectedRoute>
+        }
+      />
+      {/* Contributors marketplace (update 33): browse, buy with M-Pesa, library, put into E-Assessments / question bank. */}
+      <Route
+        path="/marketplace"
+        element={
+          <ProtectedRoute allowedRoles={[ROLES.ADMIN, ROLES.MODULE_ADMIN, ROLES.SUB_ADMIN, ROLES.SUB_ADMIN_2]} page="Marketplace">
+            <Marketplace />
           </ProtectedRoute>
         }
       />
@@ -1368,6 +1382,7 @@ export default function App() {
         />
         <Route path="timetable" element={<TeacherTimetable />} />
         <Route path="professional-documents" element={<TeacherProfDocs />} />
+        <Route path="marketplace" element={<TeacherMarketplace />} />
         <Route
           path="marking-leaderboard"
           element={<ExamThemeScope><TeacherMarkingLeaderboard /></ExamThemeScope>}

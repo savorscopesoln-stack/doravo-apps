@@ -70,38 +70,46 @@ async function saveFile(path, name, setError) {
 }
 
 /* ---------------- document list ---------------- */
-function DocList({ meta, scope, onOpen, onNew }) {
+function DocList({ meta, scope, onOpen, onNew, onNewPlan }) {
   const [term, setTerm] = useState(meta.defaultTerm.term);
   const [year, setYear] = useState(meta.defaultTerm.year);
   const [kind, setKind] = useState("");
-  const [docs, setDocs] = useState(null);
+  const [all, setAll] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    API.get("/prof-docs/docs", { params: { scope, term, year, kind: kind || undefined } })
-      .then((r) => { if (live) { setDocs(r.data.docs); setError(""); } })
+    // update 34: load every kind once and filter here, so each tab shows its count (lesson plans were easy to miss)
+    API.get("/prof-docs/docs", { params: { scope, term, year } })
+      .then((r) => { if (live) { setAll(r.data.docs); setError(""); } })
       .catch((e) => { if (live) setError(errMsg(e, "Could not load the documents.")); });
     return () => { live = false; };
-  }, [scope, term, year, kind]);
+  }, [scope, term, year]);
   const review = scope === "review";
+  const docs = useMemo(() => (all ? all.filter((d) => !kind || d.kind === kind) : null), [all, kind]);
   const counts = useMemo(() => {
     const c = { draft: 0, submitted: 0, returned: 0, approved: 0 };
     for (const d of docs || []) c[d.status] = (c[d.status] || 0) + 1;
     return c;
   }, [docs]);
+  const kindTabs = useMemo(() => [
+    { key: "", label: "All", count: (all || []).length },
+    ...Object.entries(meta.kinds).map(([k, v]) => ({ key: k, label: plural(v), count: (all || []).filter((d) => d.kind === k).length, Icon: k === "lesson_plan" ? NotebookPen : k === "record" ? ClipboardList : FileText })),
+  ], [all, meta.kinds]);
+  const planWord = meta.kinds.lesson_plan.toLowerCase();
   return (
     <Panel title={review ? "Review queue" : "My documents"} Icon={review ? ListChecks : FileText}
       desc={review ? "Documents teachers have submitted to you. Open one to comment, return it for changes or approve it." : `Your ${plural(meta.kinds.scheme).toLowerCase()}, ${plural(meta.kinds.lesson_plan).toLowerCase()} and ${plural(meta.kinds.record).toLowerCase()}.`}
-      actions={!review && meta.isTeacher ? <Button variant="primary" size="sm" Icon={Plus} onClick={onNew}>New {meta.kinds.scheme.toLowerCase()}</Button> : null}>
+      actions={!review && meta.isTeacher ? (
+        <div className="pd-actions">
+          <Button size="sm" Icon={NotebookPen} onClick={onNewPlan}>New {planWord}</Button>
+          <Button variant="primary" size="sm" Icon={Plus} onClick={onNew}>New {meta.kinds.scheme.toLowerCase()}</Button>
+        </div>
+      ) : null}>
       <div className="dc-form-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", marginBottom: 14 }}>
         <TermPicker meta={meta} term={term} year={year} onTerm={setTerm} onYear={setYear} />
-        <Field label="Document">
-          <select className="dc-select" value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="">All</option>
-            {Object.entries(meta.kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-        </Field>
       </div>
+      <Tabs tabs={kindTabs} value={kind} onChange={setKind} />
+      <div style={{ height: 12 }} />
       {error && <div className="dc-alert" role="alert"><AlertTriangle size={16} /><span>{error}</span></div>}
       {!docs && !error && <Skeleton h={160} />}
       {docs && (
@@ -110,7 +118,13 @@ function DocList({ meta, scope, onOpen, onNew }) {
             ? [{ label: "Waiting for you", value: counts.submitted }, { label: "Returned", value: counts.returned }, { label: "Approved", value: counts.approved }]
             : [{ label: "Drafts", value: counts.draft }, { label: "Submitted", value: counts.submitted }, { label: "Returned", value: counts.returned }, { label: "Approved", value: counts.approved }]} />
           {docs.length === 0 ? (
-            <EmptyState Icon={NotebookPen} title={review ? "Nothing to review" : "No documents yet"} hint={review ? "Submitted documents for your subjects appear here." : `Start with a ${meta.kinds.scheme.toLowerCase()}: pick your subject and class, choose the sub strands and the weeks fill themselves.`} />
+            kind === "lesson_plan" && !review ? (
+              <EmptyState Icon={NotebookPen} title={`No ${plural(planWord)} yet`} hint={`Start a ${planWord} on its own (pick a topic from the curriculum design, or start blank), or open a ${meta.kinds.scheme.toLowerCase()} and press Plan on any ${meta.format.words.lesson.toLowerCase()}.`}>
+                <Button variant="primary" Icon={NotebookPen} onClick={onNewPlan}>New {planWord}</Button>
+              </EmptyState>
+            ) : (
+              <EmptyState Icon={NotebookPen} title={review ? "Nothing to review" : "No documents yet"} hint={review ? "Submitted documents for your subjects appear here." : `Start with a ${meta.kinds.scheme.toLowerCase()}: pick your subject and class, choose the sub strands and the weeks fill themselves. ${meta.kinds.lesson_plan}s can be started from a scheme or on their own.`} />
+            )
           ) : (
             <div className="dc-table-wrap" style={{ overflowX: "auto", marginTop: 12 }}>
               <table className="dc-table" aria-label="Professional documents">
@@ -129,6 +143,172 @@ function DocList({ meta, scope, onOpen, onNew }) {
               </table>
             </div>
           )}
+        </>
+      )}
+    </Panel>
+  );
+}
+
+/* ---------------- new lesson plan (update 34) ----------------
+   Three ways in, all ending in the normal editor:
+     1. from a topic (sub strand) of the curriculum design: outcomes, inquiry questions, experiences filled in
+     2. from a lesson of one of my schemes of work (same as the Plan button in the scheme)
+     3. blank, in the school's lesson plan format, with just a topic */
+function NewLessonPlan({ meta, onCreated, onCancel }) {
+  const [assignments, setAssignments] = useState(null);
+  const [pick, setPick] = useState("");
+  const [subject, setSubject] = useState("");
+  const [className, setClassName] = useState("");
+  const [term, setTerm] = useState(meta.defaultTerm.term);
+  const [year, setYear] = useState(meta.defaultTerm.year);
+  const [mode, setMode] = useState("design");
+  const [designKey, setDesignKey] = useState("");
+  const [library, setLibrary] = useState([]);
+  const [design, setDesign] = useState(null);
+  const [subNo, setSubNo] = useState("");
+  const [schemes, setSchemes] = useState(null);
+  const [schemeId, setSchemeId] = useState("");
+  const [scheme, setScheme] = useState(null);
+  const [rowIndex, setRowIndex] = useState("");
+  const [topic, setTopic] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const w = meta.format.words;
+  const planWord = meta.kinds.lesson_plan.toLowerCase();
+
+  useEffect(() => {
+    Promise.all([API.get("/prof-docs/my/assignments"), API.get("/prof-docs/library").catch(() => ({ data: { designs: [] } }))])
+      .then(([a, l]) => { setAssignments(a.data.assignments || []); setLibrary(l.data.designs || []); })
+      .catch((e) => setError(errMsg(e, "Could not load your subjects.")));
+  }, []);
+  useEffect(() => {
+    let live = true;
+    API.get("/prof-docs/docs", { params: { scope: "mine", kind: "scheme" } })
+      .then((r) => { if (live) setSchemes(r.data.docs || []); })
+      .catch(() => { if (live) setSchemes([]); });
+    return () => { live = false; };
+  }, []);
+  const loadDesign = useCallback((key) => {
+    setDesignKey(key); setDesign(null); setSubNo("");
+    if (!key) return;
+    API.get(`/prof-docs/library/${encodeURIComponent(key)}`).then((r) => setDesign(r.data.design)).catch((e) => setError(errMsg(e, "Could not load the curriculum design.")));
+  }, []);
+  const choose = (value) => {
+    setPick(value);
+    const a = (assignments || [])[Number(value)];
+    if (!a) return;
+    setSubject(a.subject); setClassName(a.className);
+    if (a.designKey) loadDesign(a.designKey); else { setDesign(null); setDesignKey(""); }
+    setSchemeId(""); setScheme(null); setRowIndex("");
+  };
+  const mySchemes = (schemes || []).filter((d) => !subject || (String(d.subject).toLowerCase() === subject.toLowerCase() && String(d.class_name).toLowerCase() === className.toLowerCase()));
+  const loadScheme = (id) => {
+    setSchemeId(id); setScheme(null); setRowIndex("");
+    if (!id) return;
+    API.get(`/prof-docs/docs/${id}`).then((r) => setScheme(r.data.doc)).catch((e) => setError(errMsg(e, "Could not open the scheme.")));
+  };
+  const lessons = (Array.isArray(scheme?.rows) ? scheme.rows : []).map((r, i) => ({ r, i })).filter(({ r }) => !r.break && (r.subStrand || r.workDone));
+  const canGo = subject && className && (mode === "blank" ? true : mode === "design" ? designKey && subNo : schemeId && rowIndex !== "");
+
+  const create = async () => {
+    setBusy(true); setError("");
+    try {
+      if (mode === "scheme") {
+        const r = await API.post(`/prof-docs/docs/${schemeId}/lesson-plan`, { rowIndex: Number(rowIndex) });
+        onCreated(r.data.id);
+        return;
+      }
+      const a = (assignments || [])[Number(pick)] || {};
+      const r = await API.post("/prof-docs/docs", {
+        kind: "lesson_plan", subject, className, subjectId: a.subjectId, classId: a.classId, term, year,
+        ...(mode === "design" ? { designKey, subNo } : { topic: topic.trim() || undefined }),
+        header: { date: new Date().toISOString().slice(0, 10) },
+      });
+      onCreated(r.data.id);
+    } catch (e) { setError(errMsg(e, `Could not start the ${planWord}.`)); setBusy(false); }
+  };
+
+  return (
+    <Panel title={`New ${planWord}`} Icon={NotebookPen} desc={`${meta.format.label} · you can edit every part before you submit it to ${meta.reviewerTitle.toLowerCase()}.`}
+      actions={<Button size="sm" Icon={ArrowLeft} onClick={onCancel}>Back</Button>}>
+      {error && <div className="dc-alert" role="alert"><AlertTriangle size={16} /><span>{error}</span></div>}
+      {!assignments && !error && <Skeleton h={120} />}
+      {assignments && (
+        <>
+          <div className="dc-form-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", marginBottom: 14 }}>
+            {assignments.length > 0 ? (
+              <Field label={`${w.subject} and ${w.className.toLowerCase()}`}>
+                <select className="dc-select" value={pick} onChange={(e) => choose(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {assignments.map((a, i) => <option key={`${a.subjectId}-${a.classId}-${i}`} value={i}>{a.subject} · {a.className}</option>)}
+                </select>
+              </Field>
+            ) : (
+              <>
+                <Field label={w.subject}><input className="dc-input" value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={160} /></Field>
+                <Field label={w.className}><input className="dc-input" value={className} onChange={(e) => setClassName(e.target.value)} maxLength={120} /></Field>
+              </>
+            )}
+            <TermPicker meta={meta} term={term} year={year} onTerm={setTerm} onYear={setYear} />
+          </div>
+
+          <Tabs value={mode} onChange={setMode} tabs={[
+            { key: "design", label: "From the curriculum", Icon: Library },
+            { key: "scheme", label: `From my ${meta.kinds.scheme.toLowerCase()}`, Icon: FileText, count: mySchemes.length },
+            { key: "blank", label: "Blank", Icon: NotebookPen },
+          ]} />
+          <div style={{ marginTop: 14 }}>
+            {mode === "design" && (
+              <div className="dc-form-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+                <Field label="Curriculum design">
+                  <select className="dc-select" value={designKey} onChange={(e) => loadDesign(e.target.value)}>
+                    <option value="">Choose a design…</option>
+                    {library.map((d) => <option key={d.key} value={d.key}>{d.subject}{d.grade != null ? ` · Grade ${d.grade}` : d.level ? ` · ${d.level}` : ""}{d.origin === "school" ? " (school)" : ""}</option>)}
+                  </select>
+                </Field>
+                <Field label={`Topic (${w.subStrand ? w.subStrand.toLowerCase() : "sub strand"})`}>
+                  <select className="dc-select" value={subNo} onChange={(e) => setSubNo(e.target.value)} disabled={!design}>
+                    <option value="">{design ? "Choose a topic…" : "Pick a design first"}</option>
+                    {(design?.strands || []).map((st) => (
+                      <optgroup key={st.no} label={`${st.no} ${st.name}`}>
+                        {st.subs.map((sb) => <option key={sb.no} value={sb.no}>{sb.no} {sb.name}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </Field>
+                {!library.length && <p className="pd-muted" style={{ gridColumn: "1 / -1" }}>No curriculum designs yet for this school. Use “Blank”, or ask the office / head of department to add a design in Curriculum library.</p>}
+              </div>
+            )}
+            {mode === "scheme" && (
+              schemes === null ? <Skeleton h={60} /> : mySchemes.length === 0 ? (
+                <p className="pd-muted">No {meta.kinds.scheme.toLowerCase()} {subject ? `for ${subject}, ${className}` : "yet"}. Prepare one first, or use another option.</p>
+              ) : (
+                <div className="dc-form-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+                  <Field label={meta.kinds.scheme}>
+                    <select className="dc-select" value={schemeId} onChange={(e) => loadScheme(e.target.value)}>
+                      <option value="">Choose…</option>
+                      {mySchemes.map((d) => <option key={d.id} value={d.id}>{d.subject} · {d.class_name} · {meta.termWord} {d.term}, {d.year}</option>)}
+                    </select>
+                  </Field>
+                  <Field label={w.lesson}>
+                    <select className="dc-select" value={rowIndex} onChange={(e) => setRowIndex(e.target.value)} disabled={!scheme}>
+                      <option value="">{scheme ? `Choose a ${w.lesson.toLowerCase()}…` : `Pick a ${meta.kinds.scheme.toLowerCase()} first`}</option>
+                      {lessons.map(({ r, i }) => <option key={i} value={i}>Week {r.week}, {w.lesson.toLowerCase()} {r.lesson}: {r.subStrand || r.workDone}</option>)}
+                    </select>
+                  </Field>
+                </div>
+              )
+            )}
+            {mode === "blank" && (
+              <Field label="Topic (optional)" full>
+                <input className="dc-input" value={topic} onChange={(e) => setTopic(e.target.value)} maxLength={200} placeholder="e.g. Fractions: adding unlike denominators" />
+              </Field>
+            )}
+          </div>
+          <div className="pd-actions" style={{ marginTop: 16 }}>
+            <Button variant="primary" Icon={NotebookPen} loading={busy} disabled={!canGo} onClick={create}>Start the {planWord}</Button>
+            <span className="pd-muted">It opens in the editor as a draft. Add the outcomes and steps, then submit.</span>
+          </div>
         </>
       )}
     </Panel>
@@ -440,6 +620,7 @@ function DocEditor({ meta, id, onClose, onOpen }) {
           {files}
         </div>
         {!canEdit && doc.status !== "draft" && meta.isTeacher && !canReview && <p className="pd-muted">{doc.status === "approved" ? "Approved documents are locked. Ask the reviewer to return it if it needs changes." : "With the reviewer. You can edit it again if it is returned."}</p>}
+        {doc.kind === "scheme" && meta.isTeacher && !canReview && <div className="dc-inline" data-tone="info" style={{ marginBottom: 10 }}><NotebookPen size={15} /><span className="dc-inline-text">Press <b>Plan</b> on any {meta.format.words.lesson.toLowerCase()} to prepare its {meta.kinds.lesson_plan.toLowerCase()} — the outcomes, inquiry question and activities are filled in from this row.</span></div>}
         {doc.kind === "lesson_plan"
           ? <LessonPlanForm meta={meta} plan={body} editable={canEdit} onChange={change} />
           : <SchemeTable meta={meta} kind={doc.kind} rows={Array.isArray(body) ? body : []} editable={canEdit} onChange={change} onLessonPlan={doc.kind === "scheme" && meta.isTeacher && !canReview ? makePlan : null} />}
@@ -686,7 +867,10 @@ function Workspace({ portal }) {
   const [meta, setMeta] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState(portal === "teacher" ? "mine" : "review");
-  const [view, setView] = useState({ name: "list" });
+  // update 34: /teacher/professional-documents?new=lesson_plan (dashboard button) opens the new lesson plan screen
+  const [view, setView] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("new") === "lesson_plan" && portal === "teacher" ? { name: "newPlan" } : { name: "list" }; } catch { return { name: "list" }; }
+  });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     API.get("/prof-docs/meta").then((r) => setMeta(r.data)).catch((e) => setError(errMsg(e, "Could not load professional documents.")));
@@ -700,6 +884,10 @@ function Workspace({ portal }) {
     if (meta.office) t.push({ key: "settings", label: "Settings", Icon: Settings });
     return t;
   }, [meta]);
+  useEffect(() => {
+    // drop ?new=lesson_plan once used, so Back / refresh return to the list
+    try { const u = new URL(window.location.href); if (u.searchParams.has("new")) { u.searchParams.delete("new"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); } } catch { /* ignore */ }
+  }, []);
   const open = (id) => setView({ name: "doc", id });
   const back = () => setView({ name: "list" });
   return (
@@ -713,7 +901,7 @@ function Workspace({ portal }) {
         <>
           <Tabs tabs={tabs} value={tab} onChange={setTab} />
           <div style={{ marginTop: 16 }}>
-            {tab === "mine" && meta.isTeacher && <DocList meta={meta} scope="mine" onOpen={open} onNew={() => setView({ name: "new" })} />}
+            {tab === "mine" && meta.isTeacher && <DocList meta={meta} scope="mine" onOpen={open} onNew={() => setView({ name: "new" })} onNewPlan={() => setView({ name: "newPlan" })} />}
             {tab === "review" && meta.canReview && <DocList meta={meta} scope="review" onOpen={open} />}
             {tab === "compliance" && meta.canReview && <Compliance meta={meta} />}
             {tab === "library" && <LibraryView meta={meta} />}
@@ -723,6 +911,7 @@ function Workspace({ portal }) {
         </>
       )}
       {meta && view.name === "new" && <NewScheme meta={meta} onCancel={back} onCreated={open} />}
+      {meta && view.name === "newPlan" && (meta.isTeacher ? <NewLessonPlan meta={meta} onCancel={back} onCreated={open} /> : <EmptyState Icon={NotebookPen} title="Teachers prepare lesson plans" />)}
       {meta && view.name === "doc" && <DocEditor key={view.id} meta={meta} id={view.id} onClose={back} onOpen={open} />}
     </Screen>
   );

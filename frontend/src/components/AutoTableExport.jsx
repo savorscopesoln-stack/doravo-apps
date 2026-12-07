@@ -23,7 +23,7 @@ import { downloadCsv, downloadPdf, tableToData, defaultFilename } from "../utils
    with a document / spreadsheet icon), styled once through a shared <style>.
 ========================================================================= */
 
-const SKIP_EXACT = new Set(["/", "/login", "/register", "/unauthorized", "/report-download", "/force-password-change", "/complete-profile"]);
+const SKIP_EXACT = new Set(["/", "/login", "/contribute", "/register", "/unauthorized", "/report-download", "/force-password-change", "/complete-profile"]);
 const SKIP_PREFIX = ["/features/", "/plans", "/take-assessment", "/student", "/teacher", "/r/", "/t/", "/g/"];
 
 const readUser = () => { try { return JSON.parse(localStorage.getItem("user") || "null"); } catch { return null; } };

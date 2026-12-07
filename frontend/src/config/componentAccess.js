@@ -37,6 +37,8 @@ export const COMPONENT_GROUPS = [
     ["teacher", "/teacher/cbet-marks", "Teacher: CBET mark sheet"],
     ["admin", "Professional Documents", "Professional documents (review, submission report, curriculum library)"],
     ["teacher", "/teacher/professional-documents", "Teacher: Professional documents (schemes, lesson plans, records of work)"],
+    ["admin", "Marketplace", "Contributors marketplace (buy exams, assignments and question sets)"],
+    ["teacher", "/teacher/marketplace", "Teacher: Marketplace (school library and selling your own papers)"],
   ] },
   { module: "core", title: "Communication & settings", items: [
     ["admin", "Dashboard", "Admin dashboard"],
