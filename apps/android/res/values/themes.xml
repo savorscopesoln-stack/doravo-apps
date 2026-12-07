@@ -2,8 +2,10 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/doravo_loading</item>
-        <item name="android:statusBarColor">@color/doravo_maroon</item>
-        <item name="android:navigationBarColor">@color/doravo_maroon</item>
+        <!-- 1.3.0: the first frame matches the loading screen; the bars then follow the page (MainActivity.refreshBars) -->
+        <item name="android:statusBarColor">@color/doravo_loading</item>
+        <item name="android:navigationBarColor">@color/doravo_loading</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:colorPrimary">@color/doravo_maroon</item>
         <item name="android:colorPrimaryDark">@color/doravo_maroon</item>
         <item name="android:colorAccent">@color/doravo_maroon</item>

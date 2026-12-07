@@ -31,6 +31,13 @@ function log(...parts) {
 }
 
 let told = false;
+let manual = null;   // 1.3.0: Help > Check for updates
+
+/** Help > Check for updates (1.3.0): { state: "dev" | "offline" | "busy" | "latest" | "downloading" | "ready" | "error", version? }. */
+async function checkForUpdatesNow() {
+  if (!manual) return { state: "dev" };
+  try { return await manual(); } catch (e) { log("manual check failed", e); return { state: "error", message: e.message }; }
+}
 function tell(version) {
   if (told || !Notification.isSupported()) return;
   told = true;
@@ -61,7 +68,8 @@ function startInstalled() {
 
   autoUpdater.on("update-available", (i) => log("found", i && i.version, "via", source));
   autoUpdater.on("update-not-available", () => log("up to date via", source));
-  autoUpdater.on("update-downloaded", (i) => { downloaded = true; log("downloaded", i && i.version); tell(i && i.version); });
+  let readyVersion = "";
+  autoUpdater.on("update-downloaded", (i) => { downloaded = true; readyVersion = (i && i.version) || ""; log("downloaded", i && i.version); tell(i && i.version); });
   autoUpdater.on("error", (e) => log("error via", source, e));
 
   const check = async () => {
@@ -73,6 +81,20 @@ function startInstalled() {
       catch (e) { log("site feed failed, trying GitHub", e); useGithub(); await autoUpdater.checkForUpdates(); }
     } catch (e) { log("check failed", e); }
     finally { checking = false; }
+  };
+  manual = async () => {
+    if (downloaded) return { state: "ready", version: readyVersion };
+    if (checking) return { state: "busy" };
+    if (!net.isOnline()) return { state: "offline" };
+    checking = true;
+    try {
+      let r;
+      useSite();
+      try { r = await autoUpdater.checkForUpdates(); }
+      catch (e) { log("site feed failed, trying GitHub", e); useGithub(); r = await autoUpdater.checkForUpdates(); }
+      const v = r && r.updateInfo && r.updateInfo.version;
+      return v && core.isNewer(v, app.getVersion()) ? { state: "downloading", version: v } : { state: "latest" };
+    } finally { checking = false; }
   };
   schedule(check);
 }
@@ -142,6 +164,17 @@ function startPortable(exePath) {
     finally { checking = false; }
   };
 
+  manual = async () => {
+    if (ready) return { state: "ready", version: ready.version };
+    if (checking) return { state: "busy" };
+    if (!net.isOnline()) return { state: "offline" };
+    const m = core.checkPortableManifest(await fetchJson());
+    if (!m) return { state: "error", message: "The update information could not be read." };
+    if (!core.isNewer(m.version, app.getVersion())) return { state: "latest" };
+    check();   // downloads it in the background
+    return { state: "downloading", version: m.version };
+  };
+
   app.on("will-quit", () => {
     if (!ready) return;
     try {
@@ -173,4 +206,4 @@ function startUpdates() {
   else startInstalled();
 }
 
-module.exports = { startUpdates, log };
+module.exports = { startUpdates, checkForUpdatesNow, log };

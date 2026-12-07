@@ -72,4 +72,68 @@
     return w;
   };
   window.print = function () { N.print(); };
+
+  /* ---- 1.3.0: native polish ---------------------------------------------------------------- */
+
+  // Pull-to-refresh: on each touch, tell the app whether a pull may start here. Not when the page or
+  // anything under the finger is scrolled, a dialog is open, or something typed on this page would be lost.
+  var dirtyAt = null;
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) dirtyAt = location.href;
+  }, true);
+  function pullable(target) {
+    if ((window.scrollY || document.documentElement.scrollTop || 0) > 0) return false;
+    if (dirtyAt && dirtyAt === location.href) return false;
+    var dlg = document.querySelectorAll("[aria-modal='true'],dialog[open],[role='dialog'],[role='alertdialog']");
+    for (var i = 0; i < dlg.length; i++) if (dlg[i].getClientRects().length) return false;   // a dialog on screen
+    for (var el = target; el && el.nodeType === 1 && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollTop > 0) return false;
+      if (el.hasAttribute && el.hasAttribute("data-no-pull")) return false;
+      var tag = el.tagName;
+      if (tag === "CANVAS" || tag === "VIDEO" || tag === "IFRAME" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    }
+    return true;
+  }
+  if (N.pullable) {
+    document.addEventListener("touchstart", function (e) {
+      var ok = false;
+      try { ok = e.touches.length === 1 && pullable(e.target); } catch (err) { ok = false; }
+      N.pullable(ok);
+    }, { capture: true, passive: true });
+  }
+
+  // Status and navigation bars follow the page's colour (meta theme-color) and light/dark theme.
+  if (N.chrome && location.protocol !== "file:") {
+    var lastChrome = "";
+    var reportChrome = function () {
+      var m = document.querySelector("meta[name='theme-color']");
+      var th = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+      var c = (m && m.getAttribute("content")) || "";
+      var k = c + "|" + th;
+      if (k !== lastChrome) { lastChrome = k; N.chrome(c, th); }
+    };
+    var watchChrome = function () {
+      try {
+        var mo = new MutationObserver(reportChrome);
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+        if (document.head) mo.observe(document.head, { subtree: true, childList: true, attributes: true, attributeFilter: ["content"] });
+      } catch (err) { /* old WebView */ }
+      reportChrome();
+    };
+    if (document.head) watchChrome();
+    else document.addEventListener("DOMContentLoaded", watchChrome);
+    window.addEventListener("load", reportChrome);
+  }
+
+  // navigator.vibrate() (for example the QR scanner's buzz) becomes a haptic tick: a WebView cannot vibrate.
+  if (N.haptic && window.navigator) {
+    try {
+      navigator.vibrate = function (p) {
+        var ms = Array.isArray(p) ? p.reduce(function (a, b) { return a + (+b || 0); }, 0) : +p || 0;
+        if (ms > 0) N.haptic(ms >= 40 ? "confirm" : "tick");
+        return true;
+      };
+    } catch (err) { /* read-only */ }
+  }
 })();

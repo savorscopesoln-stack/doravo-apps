@@ -7,11 +7,15 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 i { display: block; height: 3px; width: 0; background: linear-gradient(90deg, #8B1E2D, #D98A95); box-shadow: 0 0 6px rgba(139,30,45,.45); transition: width .4s ease, opacity .25s ease; }
 html.dark i { background: linear-gradient(90deg, #E8A0A8, #B84C5C); }
+i { position: relative; overflow: hidden; border-radius: 0 3px 3px 0; }
+i::after { content: ""; position: absolute; top: 0; right: 0; width: 90px; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.65)); animation: glint 1.1s ease-in-out infinite; }
+@keyframes glint { from { transform: translateX(-120%); opacity: 0; } 50% { opacity: 1; } to { transform: translateX(10%); opacity: 0; } }
 </style></head>
 <body><i></i>
 <script>
 var bar = document.querySelector("i"), w = 0, t = null;
 if (/[?&]theme=dark/.test(location.search)) document.documentElement.className = "dark";
+window.dvTheme = function (t) { document.documentElement.className = t === "dark" ? "dark" : ""; };   // 1.3.0
 function creep() { w += (90 - w) * 0.12; bar.style.width = w + "%"; t = setTimeout(creep, 400); }
 window.dvBar = function (on) {
   clearTimeout(t);

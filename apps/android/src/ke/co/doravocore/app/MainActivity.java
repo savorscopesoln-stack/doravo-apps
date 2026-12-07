@@ -1,15 +1,23 @@
 package ke.co.doravocore.app;
 
 import android.Manifest;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -42,7 +50,9 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
+import android.widget.ImageView;
+import android.window.BackEvent;
+import android.window.OnBackAnimationCallback;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
@@ -58,6 +68,11 @@ import java.util.Locale;
  * Everything (sign-in, offline copies, exams) is the website itself; this class only adds what a
  * plain WebView lacks: saving downloads, printing, the file picker with the camera, camera and
  * location permissions for check-in, the back button, edge-to-edge insets and an offline page.
+ *
+ * 1.3.0 (native polish): pull down to reload, bottom messages with actions instead of toasts, haptic
+ * feedback, status and navigation bars that follow the page's colour and light/dark theme, a sliding
+ * window for print views with predictive Back, a long-press menu for links, full-screen video,
+ * "offline" and "back online" notices with automatic reconnect, and an animated update screen.
  */
 public class MainActivity extends Activity {
 
@@ -72,8 +87,26 @@ public class MainActivity extends Activity {
     private static final int REQ_LOCATION = 23;
     private static final int REQ_STORAGE = 24;
 
-    private FrameLayout root;
+    private Shell root;
     private WebView web;
+    private PullRefresh pull;
+    private Snack snack;
+    private Sheet sheet;
+    private boolean dark;
+    private Ui.Palette pal;
+    private int pageColor;                  // the page's <meta name="theme-color">
+    private boolean pageColorFromPage = false;
+    private int barTop, barBottom;
+    private ValueAnimator barAnim;
+    private volatile boolean pageIsFile = false;   // the offline page is showing
+    private String failedUrl;               // the address that could not be opened (Try again opens it)
+    private TopProgress popupBar;
+    private TextView popupTitle;
+    private View customView;                // full-screen video
+    private WebChromeClient.CustomViewCallback customCallback;
+    private ConnectivityManager.NetworkCallback netCallback;
+    private boolean wentOffline = false;
+    private boolean backRegistered = false;
     private View popupBox;          // a window opened by the page (print views, letters, gate pass)
     private WebView popupWeb;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -99,9 +132,13 @@ public class MainActivity extends Activity {
     static volatile boolean foreground = false;
     static volatile boolean updateCancelled = false;
     private static java.lang.ref.WeakReference<MainActivity> current = new java.lang.ref.WeakReference<MainActivity>(null);
-    private LinearLayout gate;
+    private FrameLayout gate;
+    private TextView gateTitle;
     private TextView gateBody;
+    private TextView gateChip;
     private Button gateButton;
+    private Spinner gateSpinner;
+    private ValueAnimator gateBreath;
     private boolean gateInstallStarted = false;
     /** "wait" until the Doravo page has drawn something; then the page's theme ("light" / "dark"). */
     static final String READY_JS = "(function(){try{"
@@ -124,20 +161,35 @@ public class MainActivity extends Activity {
         bridgeJs = readAsset("doravo-bridge.js");
 
         prefs = getSharedPreferences("doravo", MODE_PRIVATE);
-        boolean dark = "dark".equals(prefs.getString("theme", "light"));   // the theme the page had last time
+        dark = "dark".equals(prefs.getString("theme", "light"));   // the theme the page had last time
+        pal = Ui.palette(dark);
+        pageColor = defaultPageColor(dark);
 
-        root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#8B1E2D"));
+        root = new Shell(this);
+        root.setBackgroundColor(pal.bg);
         web = makeWebView(false);
-        web.setBackgroundColor(Color.parseColor(dark ? "#0F1115" : "#F8FAFC"));
-        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setBackgroundColor(pal.bg);
+        web.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { return linkMenu(); } });
+        pull = new PullRefresh(this, dark, new PullRefresh.Host() {
+            @Override public boolean canPull() {
+                return loader == null && gate == null && popupBox == null && customView == null && !sheet.isShowing()
+                    && web.getScrollY() == 0 && !Updater.busyUrl(web.getUrl());
+            }
+            @Override public void onRefresh() { refreshPage(); }
+        });
+        pull.setContent(web);
+        root.addView(pull, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        snack = new Snack(root, dark);
+        sheet = new Sheet(root, new Runnable() { public void run() { updateBack(); } });
         topBar = new TopProgress(this, dark);
         root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
         loader = new LoaderView(this, dark, new Runnable() { public void run() { retryLoad(); } });
         root.addView(loader, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         applyEdgeToEdge();
-        registerBack();
+        refreshBars(false);
+        updateBack();
+        watchNetwork();
 
         if (state != null) web.restoreState(state);
         if (state == null || web.getUrl() == null) web.loadUrl(urlFrom(getIntent()));
@@ -174,33 +226,49 @@ public class MainActivity extends Activity {
     /** An update downloaded earlier that did not install when the app was left: install it now, before anything else. */
     private void showUpdateGate() {
         if (!Updater.overdue(this)) {
-            if (gate != null) { root.removeView(gate); gate = null; }
+            if (gate != null) {
+                final View g = gate;
+                gate = null;
+                if (gateBreath != null) { gateBreath.cancel(); gateBreath = null; }
+                g.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() { public void run() { root.removeView(g); } }).start();
+                refreshBars(true);
+            }
             gateInstallStarted = false;
             return;
         }
         if (gate == null) buildGate();
         String v = Updater.readyVersion(this);
         String which = v.isEmpty() ? "A new version of Doravo" : "Doravo " + v;
+        gateChip.setText(v.isEmpty() ? "New version" : "Version " + BuildInfo.VERSION + "  \u2192  " + v);
         if (!Updater.mayInstall(this)) {
+            gateTitle.setText("Allow Doravo to update");
             gateBody.setText(which + " is ready. Allow Doravo to install its own updates.\n\nYou only do this once. After that, updates install by themselves when you leave the app.");
             gateButton.setText("Allow updates");
             gateButton.setVisibility(View.VISIBLE);
+            gateSpinner.setVisibility(View.INVISIBLE);
             gateButton.setOnClickListener(new View.OnClickListener() { public void onClick(View b) {
+                Ui.haptic(b, Ui.TICK);
                 try {
                     startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
                 } catch (ActivityNotFoundException e) { toast("Open Settings, Apps, Doravo Core, and allow Install unknown apps."); }
             }});
         } else if (updateCancelled) {
+            gateTitle.setText("Update needed");
             gateBody.setText("The update was cancelled. Doravo needs " + (v.isEmpty() ? "this update" : "version " + v) + " to keep working.");
             gateButton.setText("Install update");
             gateButton.setVisibility(View.VISIBLE);
+            gateSpinner.setVisibility(View.INVISIBLE);
             gateButton.setOnClickListener(new View.OnClickListener() { public void onClick(View b) {
+                Ui.haptic(b, Ui.TICK);
                 updateCancelled = false; gateInstallStarted = false; showUpdateGate();
             }});
         } else {
+            gateTitle.setText("Updating Doravo");
             gateBody.setText("Installing " + which.replace("A new version of Doravo", "the update") + "\u2026\n\n"
                 + (Updater.canInstallSilently(this) ? "Doravo closes by itself when it is done. Open it again to carry on." : "Tap Install or Update when Android asks. Then open Doravo again."));
             gateButton.setVisibility(View.GONE);
+            gateSpinner.setVisibility(View.VISIBLE);
+            gateSpinner.spin();
             if (!gateInstallStarted) {
                 gateInstallStarted = true;
                 new Thread(new Runnable() { public void run() {
@@ -210,48 +278,82 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The update screen: the Doravo mark in a spinning ring, what is happening, and one button when needed. */
     private void buildGate() {
-        gate = new LinearLayout(this);
-        gate.setOrientation(LinearLayout.VERTICAL);
-        gate.setGravity(Gravity.CENTER);
-        gate.setPadding(dp(32), dp(32), dp(32), dp(32));
-        gate.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        Ui.Palette p = pal;
+        gate = new FrameLayout(this);
+        gate.setBackgroundColor(p.bg);
         gate.setClickable(true);   // nothing behind it can be pressed
-        TextView mark = new TextView(this);
-        mark.setText("D");
-        mark.setTextSize(30);
-        mark.setTextColor(Color.WHITE);
-        mark.setGravity(Gravity.CENTER);
-        mark.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(Color.parseColor("#8B1E2D")); bg.setCornerRadius(dp(18));
-        mark.setBackground(bg);
-        gate.addView(mark, new LinearLayout.LayoutParams(dp(64), dp(64)));
-        TextView title = new TextView(this);
-        title.setText("Update Doravo");
-        title.setTextSize(22);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        title.setTextColor(Color.parseColor("#0F172A"));
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(20), 0, dp(10));
-        gate.addView(title);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(dp(32), dp(32), dp(32), dp(32));
+
+        FrameLayout stage = new FrameLayout(this);
+        View halo = new View(this);
+        android.graphics.drawable.GradientDrawable h = new android.graphics.drawable.GradientDrawable();
+        h.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        h.setColor(p.accentSoft);
+        halo.setBackground(h);
+        stage.addView(halo, new FrameLayout.LayoutParams(dp(88), dp(88), Gravity.CENTER));
+        gateSpinner = new Spinner(this, p.accent);
+        gateSpinner.setTrack(p.line);
+        stage.addView(gateSpinner, new FrameLayout.LayoutParams(dp(112), dp(112), Gravity.CENTER));
+        ImageView mark = new ImageView(this);
+        try { mark.setImageResource(R.mipmap.ic_launcher_foreground); } catch (Exception ignored) { }
+        mark.setColorFilter(p.accent);
+        stage.addView(mark, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        col.addView(stage, new LinearLayout.LayoutParams(dp(112), dp(112)));
+        // the mark breathes gently
+        if (gateBreath != null) gateBreath.cancel();
+        ValueAnimator breathe = gateBreath = ValueAnimator.ofFloat(0.94f, 1.04f);
+        breathe.setDuration(1200);
+        breathe.setRepeatMode(ValueAnimator.REVERSE);
+        breathe.setRepeatCount(ValueAnimator.INFINITE);
+        final View m = mark, hv = halo;
+        breathe.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(ValueAnimator a) {
+            float f = (Float) a.getAnimatedValue();
+            m.setScaleX(f); m.setScaleY(f); hv.setScaleX(2f - f); hv.setScaleY(2f - f);
+        }});
+        breathe.start();
+
+        gateChip = new TextView(this);
+        gateChip.setTextColor(p.accent);
+        gateChip.setTextSize(12.5f);
+        gateChip.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        gateChip.setPadding(dp(12), dp(5), dp(12), dp(5));
+        gateChip.setBackground(Ui.rounded(p.accentSoft, dp(99)));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.topMargin = dp(22);
+        col.addView(gateChip, clp);
+
+        gateTitle = new TextView(this);
+        gateTitle.setTextSize(23);
+        gateTitle.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        gateTitle.setTextColor(p.text);
+        gateTitle.setGravity(Gravity.CENTER);
+        gateTitle.setPadding(0, dp(14), 0, dp(8));
+        col.addView(gateTitle);
         gateBody = new TextView(this);
         gateBody.setTextSize(15);
-        gateBody.setLineSpacing(0, 1.25f);
-        gateBody.setTextColor(Color.parseColor("#334155"));
+        gateBody.setLineSpacing(0, 1.3f);
+        gateBody.setTextColor(p.muted);
         gateBody.setGravity(Gravity.CENTER);
-        gate.addView(gateBody, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        gateBody.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        col.addView(gateBody, new LinearLayout.LayoutParams(Math.min(dp(380), getResources().getDisplayMetrics().widthPixels - dp(64)), ViewGroup.LayoutParams.WRAP_CONTENT));
         gateButton = new Button(this);
-        gateButton.setAllCaps(false);
-        gateButton.setTextColor(Color.WHITE);
-        android.graphics.drawable.GradientDrawable bb = new android.graphics.drawable.GradientDrawable();
-        bb.setColor(Color.parseColor("#8B1E2D")); bb.setCornerRadius(dp(10));
-        gateButton.setBackground(bb);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-        lp.topMargin = dp(24);
-        gateButton.setPadding(dp(28), 0, dp(28), 0);
-        gate.addView(gateButton, lp);
+        Ui.styleButton(gateButton, p, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(26);
+        col.addView(gateButton, lp);
+        gate.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         root.addView(gate, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        gate.setAlpha(0f);
+        gate.animate().alpha(1f).setDuration(260).start();
+        col.setTranslationY(dp(28));
+        col.animate().translationY(0f).setDuration(420).setInterpolator(Ui.ENTER).start();
+        refreshBars(true);
     }
 
     // ------------------------------------------------------------------ loading screen (update 28)
@@ -280,18 +382,160 @@ public class MainActivity extends Activity {
 
     private void pageReady(String theme) {
         if (loader == null) return;
-        if (web.getUrl() != null && !web.getUrl().startsWith("file:")) prefs.edit().putString("theme", theme).apply();
         final LoaderView l = loader;
         loader = null;
-        l.animate().alpha(0f).setDuration(380).withEndAction(new Runnable() { public void run() {
+        // 1.3.0: the loading screen opens out (fades and grows a little) to show the page
+        l.animate().alpha(0f).scaleX(1.05f).scaleY(1.05f).setDuration(420).setInterpolator(Ui.MOVE).withEndAction(new Runnable() { public void run() {
             l.stop();
             root.removeView(l);
         }}).start();
+        if (web.getUrl() != null && !web.getUrl().startsWith("file:")) applyTheme("dark".equals(theme), true);
+        else refreshBars(true);
+        updateBack();
     }
 
     private void retryLoad() {
         if (loader != null) loader.restart();
         web.loadUrl(START_URL);
+    }
+
+    /** Try again (offline page, network back): the address that failed, or the sign-in page. */
+    private void reconnect() {
+        String u = failedUrl != null ? failedUrl : START_URL;
+        if (loader == null && !pull.isRefreshing()) topBar.start();
+        web.loadUrl(u);
+    }
+
+    /** Pull-to-refresh let go past the line. */
+    private void refreshPage() {
+        if (pageIsFile) reconnect();
+        else web.reload();
+        ui.removeCallbacks(stopRefresh);
+        ui.postDelayed(stopRefresh, 20000);   // never spin for ever
+    }
+
+    private final Runnable stopRefresh = new Runnable() { public void run() { pull.setRefreshing(false); } };
+
+    // ------------------------------------------------------------------ theme and system bars (1.3.0)
+
+    static int defaultPageColor(boolean dark) { return Color.parseColor(dark ? "#0F1115" : "#8B1E2D"); }
+
+    /** The page is light or dark: the app's own screens, messages and bars follow it. */
+    private void applyTheme(boolean d, boolean animate) {
+        prefs.edit().putString("theme", d ? "dark" : "light").apply();
+        if (!pageColorFromPage) pageColor = defaultPageColor(d);
+        if (d != dark) {
+            dark = d;
+            pal = Ui.palette(d);
+            topBar.setDark(d);
+            pull.setDark(d);
+            snack.setDark(d);
+            web.setBackgroundColor(pal.bg);
+            root.setBackgroundColor(pal.bg);
+        }
+        refreshBars(animate);
+    }
+
+    /** Status bar and navigation bar colours for what is on screen now. */
+    private void refreshBars(boolean animate) {
+        int t, b;
+        if (customView != null) { t = Color.BLACK; b = Color.BLACK; }
+        else if (loader != null || gate != null || pageIsFile) { t = pal.bg; b = pal.bg; }
+        else if (popupBox != null) { t = pal.surface; b = Color.WHITE; }
+        else { t = pageColor; b = dark ? pal.bg : Color.WHITE; }
+        setBars(t, b, animate);
+    }
+
+    private void setBars(final int top, final int bottom, boolean animate) {
+        if (barAnim != null) barAnim.cancel();
+        applyBarIcons(top, bottom);
+        final int fromT = barTop, fromB = barBottom;
+        if (!animate || (fromT == top && fromB == bottom)) { paintBars(top, bottom); return; }
+        final ArgbEvaluator mix = new ArgbEvaluator();
+        barAnim = ValueAnimator.ofFloat(0f, 1f);
+        barAnim.setDuration(320);
+        barAnim.setInterpolator(Ui.MOVE);
+        barAnim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() { public void onAnimationUpdate(ValueAnimator a) {
+            float f = (Float) a.getAnimatedValue();
+            paintBars((Integer) mix.evaluate(f, fromT, top), (Integer) mix.evaluate(f, fromB, bottom));
+        }});
+        barAnim.start();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void paintBars(int top, int bottom) {
+        barTop = top;
+        barBottom = bottom;
+        if (Build.VERSION.SDK_INT >= 35) { root.setBars(top, bottom); return; }   // edge-to-edge: the app paints behind the bars
+        getWindow().setStatusBarColor(top);
+        getWindow().setNavigationBarColor(bottom);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyBarIcons(int top, int bottom) {
+        boolean darkIconsTop = Ui.isLight(top), darkIconsBottom = Ui.isLight(bottom);
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) c.setSystemBarsAppearance(
+                (darkIconsTop ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0) | (darkIconsBottom ? WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0),
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            return;
+        }
+        View d = getWindow().getDecorView();
+        int f = d.getSystemUiVisibility() & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        if (darkIconsTop) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (darkIconsBottom && Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        d.setSystemUiVisibility(f);
+    }
+
+    /** The app's root: on Android 15+ (edge to edge) it paints the strips behind the status and navigation bars. */
+    static final class Shell extends FrameLayout {
+        private final Paint paint = new Paint();
+        private int top, bottom;
+        Shell(Context c) { super(c); setWillNotDraw(false); }
+        void setBars(int t, int b) { top = t; bottom = b; invalidate(); }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            int w = getWidth(), h = getHeight();
+            paint.setColor(top);
+            if (getPaddingTop() > 0) c.drawRect(0, 0, w, getPaddingTop(), paint);
+            paint.setColor(bottom);
+            if (getPaddingBottom() > 0) c.drawRect(0, h - getPaddingBottom(), w, h, paint);
+            if (getPaddingLeft() > 0) c.drawRect(0, 0, getPaddingLeft(), h, paint);
+            if (getPaddingRight() > 0) c.drawRect(w - getPaddingRight(), 0, w, h, paint);
+        }
+    }
+
+    // ------------------------------------------------------------------ network (1.3.0)
+
+    /** "You are offline" / "Back online", and the offline page reconnects by itself. */
+    private void watchNetwork() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        netCallback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network n) {
+                ui.post(new Runnable() { public void run() { onNetwork(true); } });
+            }
+            @Override public void onLost(Network n) {
+                ui.postDelayed(new Runnable() { public void run() { if (!Updater.online(MainActivity.this)) onNetwork(false); } }, 1500);
+            }
+        };
+        try { cm.registerDefaultNetworkCallback(netCallback); } catch (Exception e) { netCallback = null; }
+    }
+
+    private void onNetwork(boolean on) {
+        if (isFinishing()) return;
+        boolean onOfflinePage = web.getUrl() != null && web.getUrl().startsWith(OFFLINE_PAGE);
+        if (on) {
+            if (wentOffline && foreground && loader == null && gate == null && !onOfflinePage) snack.show("Back online", Snack.SUCCESS);
+            wentOffline = false;
+            if (onOfflinePage) ui.postDelayed(new Runnable() { public void run() { if (pageIsFile) reconnect(); } }, 800);
+        } else if (!wentOffline) {
+            wentOffline = true;
+            if (foreground && loader == null && gate == null && !onOfflinePage) {
+                snack.show("You are offline. Pages you have opened before still work, and Doravo reconnects by itself.", Snack.OFFLINE);
+            }
+        }
     }
 
     @Override
@@ -324,12 +568,19 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
+        if (Build.VERSION.SDK_INT >= 33 && backCallback != null && backRegistered) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backRegistered = false;
+        }
+        if (netCallback != null) {
+            try { ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCallback); } catch (Exception ignored) { }
         }
         ui.removeCallbacks(readyPoll);
+        ui.removeCallbacks(stopRefresh);
+        if (barAnim != null) barAnim.cancel();
+        if (gateBreath != null) gateBreath.cancel();
         if (loader != null) loader.stop();
-        closePopup();
+        closePopup(false);
         web.destroy();
         super.onDestroy();
     }
@@ -394,21 +645,29 @@ public class MainActivity extends Activity {
             if (isDoravo(u)) return false;                          // stays in the app
             if (scheme.equals("blob") || scheme.equals("data") || scheme.equals("about")) return false;
             openOutside(u);                                          // other sites, tel:, mailto:, WhatsApp…
-            if (popup && view == popupWeb && (view.getUrl() == null || "about:blank".equals(view.getUrl()))) closePopup();
+            if (popup && view == popupWeb && (view.getUrl() == null || "about:blank".equals(view.getUrl()))) closePopup(true);
             return true;
         }
 
         @Override
         public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
-            if (view == web) Updater.notePage(MainActivity.this, url);   // update 30: no background install during an exam
+            if (view == web) {
+                Updater.notePage(MainActivity.this, url);   // update 30: no background install during an exam
+                updateBack();
+            }
         }
 
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
             if (view == web) {
                 trusted = url != null && (url.startsWith(OFFLINE_PAGE) || isDoravo(Uri.parse(url)));
+                boolean wasFile = pageIsFile;
+                pageIsFile = url != null && url.startsWith("file:");
                 if (loader != null) startReadyPoll();
-                else if (url != null && !url.startsWith("file:")) topBar.start();   // a full page load after the app has opened
+                else if (!pageIsFile && !pull.isRefreshing()) topBar.start();   // a full page load after the app has opened
+                if (wasFile != pageIsFile && loader == null) refreshBars(true);
+            } else if (view == popupWeb && popupBar != null) {
+                popupBar.start();
             }
             injectBridge(view);
         }
@@ -417,13 +676,21 @@ public class MainActivity extends Activity {
         public void onPageFinished(WebView view, String url) {
             injectBridge(view);
             CookieManager.getInstance().flush();
-            if (view == web) topBar.done();
+            if (view == web) {
+                topBar.done();
+                if (pull.isRefreshing()) { ui.removeCallbacks(stopRefresh); ui.postDelayed(stopRefresh, 250); }
+                if (url != null && !url.startsWith("file:")) failedUrl = null;
+                updateBack();
+            } else if (view == popupWeb && popupBar != null) {
+                popupBar.done();
+            }
         }
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
             if (view == web && req.isForMainFrame() && !req.getUrl().toString().startsWith("file:")) {
-                view.loadUrl(OFFLINE_PAGE);
+                failedUrl = req.getUrl().toString();
+                view.loadUrl(OFFLINE_PAGE + "?theme=" + (dark ? "dark" : "light"));
             }
         }
 
@@ -442,8 +709,31 @@ public class MainActivity extends Activity {
             if (view == web) {
                 if (loader != null) loader.setProgress(progress);
                 else topBar.progress(progress);
+            } else if (view == popupWeb && popupBar != null) {
+                popupBar.progress(progress);
             }
         }
+
+        @Override
+        public void onReceivedTitle(WebView view, String title) {
+            if (view == popupWeb && popupTitle != null && title != null && !title.trim().isEmpty() && !title.startsWith("about:")) popupTitle.setText(title.trim());
+        }
+
+        // 1.3.0: videos can go full screen
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback callback) {
+            if (customView != null) { callback.onCustomViewHidden(); return; }
+            customView = view;
+            customCallback = callback;
+            view.setBackgroundColor(Color.BLACK);
+            ((FrameLayout) getWindow().getDecorView()).addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            immersive(true);
+            refreshBars(false);
+            updateBack();
+        }
+
+        @Override
+        public void onHideCustomView() { hideCustomView(); }
 
         @Override
         public boolean onCreateWindow(WebView view, boolean dialog, boolean gesture, android.os.Message msg) {
@@ -455,7 +745,7 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public void onCloseWindow(WebView window) { closePopup(); }
+        public void onCloseWindow(WebView window) { closePopup(true); }
 
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
@@ -501,56 +791,164 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ windows opened by the page
 
+    /** A window opened by the page slides up over it, with Close and Print along the top (1.3.0 look). */
     private void openPopup() {
-        closePopup();
-        LinearLayout box = new LinearLayout(this);
+        closePopup(false);
+        Ui.Palette p = pal;
+        final LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(Color.WHITE);
+        box.setBackgroundColor(p.surface);
+        box.setClickable(true);
+        box.setElevation(dp(16));
 
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Color.parseColor("#8B1E2D"));
-        int pad = dp(8);
-        bar.setPadding(pad, pad, pad, pad);
+        bar.setBackgroundColor(p.surface);
+        bar.setPadding(dp(4), 0, dp(12), 0);
 
-        Button close = barButton("Close");
-        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closePopup(); } });
-        TextView title = new TextView(this);
-        title.setText("Doravo Core");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(16);
-        title.setPadding(dp(12), 0, dp(12), 0);
-        Button print = barButton("Print / Save PDF");
-        print.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { printView(popupWeb); } });
+        TextView close = new TextView(this);
+        close.setText("\u2715");
+        close.setTextSize(18);
+        close.setTextColor(p.text);
+        close.setGravity(Gravity.CENTER);
+        close.setBackground(Ui.roundRipple(p.accentSoft));
+        close.setContentDescription("Close");
+        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.haptic(v, Ui.TICK); closePopup(true); } });
+        bar.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
-        bar.addView(close);
-        bar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(print);
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(dp(8), 0, dp(10), 0);
+        popupTitle = new TextView(this);
+        popupTitle.setText("Doravo Core");
+        popupTitle.setTextColor(p.text);
+        popupTitle.setTextSize(16);
+        popupTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        popupTitle.setSingleLine(true);
+        popupTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(popupTitle);
+        TextView sub = new TextView(this);
+        sub.setText("\uD83D\uDD12 Doravo Core");
+        sub.setTextColor(p.muted);
+        sub.setTextSize(12);
+        sub.setSingleLine(true);
+        titles.addView(sub);
+        bar.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        TextView print = new TextView(this);
+        print.setText("Print / PDF");
+        print.setTextColor(p.onButton);
+        print.setTextSize(14);
+        print.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        print.setGravity(Gravity.CENTER);
+        print.setPadding(dp(16), 0, dp(16), 0);
+        print.setBackground(Ui.pressable(p.button, Color.argb(70, 255, 255, 255), dp(20)));
+        print.setContentDescription("Print or save as PDF");
+        Ui.pressScale(print);
+        print.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { Ui.haptic(v, Ui.TICK); printView(popupWeb); } });
+        bar.addView(print, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)));
+
+        View divider = new View(this);
+        divider.setBackgroundColor(p.line);
+
+        FrameLayout body = new FrameLayout(this);
         popupWeb = makeWebView(true);
-        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        box.addView(popupWeb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        popupWeb.setBackgroundColor(Color.WHITE);
+        body.addView(popupWeb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        popupBar = new TopProgress(this, dark);
+        body.addView(popupBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
+
+        box.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)));
+        box.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1) / 2)));
+        box.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         popupBox = box;
         root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.requestApplyInsets();
+        popupBar.start();
+
+        box.setTranslationY(root.getHeight() > 0 ? root.getHeight() : dp(720));
+        box.animate().translationY(0f).setDuration(340).setInterpolator(Ui.ENTER).start();
+        refreshBars(true);
+        updateBack();
     }
 
-    private Button barButton(String text) {
-        Button b = new Button(this);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextColor(Color.parseColor("#8B1E2D"));
-        b.setBackgroundColor(Color.WHITE);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        return b;
-    }
-
-    private void closePopup() {
-        if (popupBox != null) root.removeView(popupBox);
-        if (popupWeb != null) popupWeb.destroy();
+    /** Close the page's window: it slides away (animate) or goes at once. */
+    private void closePopup(boolean animate) {
+        final View box = popupBox;
+        final WebView w = popupWeb;
         popupBox = null;
         popupWeb = null;
+        popupBar = null;
+        popupTitle = null;
+        if (box == null) return;
+        if (!animate || isFinishing()) {
+            root.removeView(box);
+            if (w != null) w.destroy();
+        } else {
+            box.animate().cancel();
+            box.animate().translationY(Math.max(box.getHeight(), dp(400))).scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(Ui.EXIT)
+                .withEndAction(new Runnable() { public void run() { root.removeView(box); if (w != null) w.destroy(); } }).start();
+        }
+        refreshBars(animate);
+        updateBack();
+    }
+
+    // ------------------------------------------------------------------ full-screen video and long-pressed links (1.3.0)
+
+    private void hideCustomView() {
+        if (customView == null) return;
+        ((FrameLayout) getWindow().getDecorView()).removeView(customView);
+        customView = null;
+        if (customCallback != null) customCallback.onCustomViewHidden();
+        customCallback = null;
+        immersive(false);
+        refreshBars(false);
+        updateBack();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void immersive(boolean on) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            if (on) {
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            } else {
+                c.show(WindowInsets.Type.systemBars());
+            }
+            return;
+        }
+        View d = getWindow().getDecorView();
+        if (on) d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+        else d.setSystemUiVisibility(0);
+    }
+
+    /** A link held down: open, copy or share it. */
+    private boolean linkMenu() {
+        WebView.HitTestResult h = web.getHitTestResult();
+        if (h == null || h.getType() != WebView.HitTestResult.SRC_ANCHOR_TYPE) return false;
+        final String url = h.getExtra();
+        if (url == null || !(url.startsWith("https://") || url.startsWith("http://"))) return false;
+        final Uri u = Uri.parse(url);
+        final boolean ours = isDoravo(u);
+        Ui.haptic(web, Ui.LONG_PRESS);
+        sheet.show(pal, ours ? "Doravo link" : "Link", url,
+            new String[]{ ours ? "Open" : "Open in browser", "Copy link", "Share link" },
+            new String[]{ "\u2197", "\u29C9", "\u21AA" },
+            new Runnable[]{
+                new Runnable() { public void run() { if (ours) web.loadUrl(url); else openOutside(u); } },
+                new Runnable() { public void run() {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Link", url));
+                    if (Build.VERSION.SDK_INT < 33) snack.show("Link copied", Snack.SUCCESS);   // Android 13+ shows its own notice
+                } },
+                new Runnable() { public void run() {
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url);
+                    try { startActivity(Intent.createChooser(send, "Share link")); } catch (Exception e) { toast("No app on this phone can share links."); }
+                } },
+            });
+        return true;
     }
 
     // ------------------------------------------------------------------ printing
@@ -563,7 +961,7 @@ public class MainActivity extends Activity {
                 String job = "Doravo Core document";
                 pm.print(job, v.createPrintDocumentAdapter(job), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
             } catch (Exception e) {
-                toast("Printing is not available on this phone.");
+                snack.show("Printing is not available on this phone.", Snack.ERROR);
             }
         }}, 350);
     }
@@ -597,7 +995,33 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void retry() {
-            ui.post(new Runnable() { public void run() { topBar.start(); web.loadUrl(START_URL); } });
+            ui.post(new Runnable() { public void run() { reconnect(); } });
+        }
+
+        /** 1.3.0: on each touch the page says whether a pull-to-refresh may start there. */
+        @JavascriptInterface
+        public void pullable(boolean ok) { if (trusted && pull != null) pull.setPageAllows(ok); }
+
+        /** 1.3.0: the page's colour (meta theme-color) and theme, whenever they change. */
+        @JavascriptInterface
+        public void chrome(final String color, final String theme) {
+            if (!trusted) return;
+            ui.post(new Runnable() { public void run() {
+                if (pageIsFile) return;
+                boolean d = "dark".equals(theme);
+                pageColor = Ui.parseColor(color, defaultPageColor(d));
+                pageColorFromPage = true;
+                if (loader == null) applyTheme(d, true);
+            }});
+        }
+
+        /** 1.3.0: navigator.vibrate() and app events give a short haptic tick (no vibration permission needed). */
+        @JavascriptInterface
+        public void haptic(final String kind) {
+            if (!trusted) return;
+            ui.post(new Runnable() { public void run() {
+                Ui.haptic(web, "confirm".equals(kind) ? Ui.CONFIRM : "reject".equals(kind) ? Ui.REJECT : "long".equals(kind) ? Ui.LONG_PRESS : Ui.TICK);
+            }});
         }
 
         @JavascriptInterface
@@ -665,13 +1089,17 @@ public class MainActivity extends Activity {
                     uri = SavedFilesProvider.uriFor(MainActivity.this, f);
                 }
             } catch (Exception e) {
-                ui.post(new Runnable() { public void run() { toast("The file could not be saved. Please try again."); } });
+                ui.post(new Runnable() { public void run() {
+                    Ui.haptic(web, Ui.REJECT);
+                    snack.show("The file could not be saved. Please try again.", Snack.ERROR);
+                } });
                 return;
             }
             final Uri saved = uri;
             final String folder = where;
             ui.post(new Runnable() { public void run() {
-                toast("Saved to " + folder + ": " + name);
+                Ui.haptic(web, Ui.CONFIRM);
+                snack.show("Saved to " + folder + ": " + name, Snack.SUCCESS, "Open", new Runnable() { public void run() { openFile(saved, mime); } });
                 if (p.open) openFile(saved, mime);
             }});
         }}).start();
@@ -685,6 +1113,7 @@ public class MainActivity extends Activity {
             startActivity(view);
         } catch (ActivityNotFoundException e) {
             // No app for this file type: it stays in Downloads.
+            snack.show("No app on this phone opens this kind of file. It is saved in Downloads/Doravo.", Snack.INFO);
         }
     }
 
@@ -721,7 +1150,7 @@ public class MainActivity extends Activity {
                 r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
                 r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Doravo/" + name);
                 ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(r);
-                toast("Downloading " + name + "…");
+                snack.show("Downloading " + name + "\u2026 It goes to Downloads/Doravo.", Snack.INFO);
             } catch (Exception e) {
                 openOutside(Uri.parse(url));
             }
@@ -865,13 +1294,41 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ back button
 
-    private void registerBack() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            backCallback = new OnBackInvokedCallback() {
-                @Override public void onBackInvoked() { goBack(); }
-            };
+    /**
+     * Android 13+: the app takes Back only while there is something to go back to (a sheet, video, the
+     * page's window or page history). Otherwise Android handles it, with its predictive "back to home"
+     * animation. Android 14+: the page's window follows the Back gesture as it is made.
+     */
+    private void updateBack() {
+        if (Build.VERSION.SDK_INT < 33 || web == null) return;
+        boolean need = sheet.isShowing() || customView != null || popupBox != null || web.canGoBack();
+        if (backCallback == null) backCallback = Build.VERSION.SDK_INT >= 34 ? new BackAnim() : new OnBackInvokedCallback() {
+            @Override public void onBackInvoked() { goBack(); }
+        };
+        if (need && !backRegistered) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+            backRegistered = true;
+        } else if (!need && backRegistered) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backRegistered = false;
         }
+    }
+
+    /** Android 14+: the page's window shrinks and moves with the Back gesture; let go to close it. */
+    private final class BackAnim implements OnBackAnimationCallback {
+        @Override public void onBackStarted(BackEvent e) { }
+        @Override public void onBackProgressed(BackEvent e) {
+            if (popupBox == null || sheet.isShowing()) return;
+            float f = e.getProgress();
+            float dir = e.getSwipeEdge() == BackEvent.EDGE_LEFT ? 1f : -1f;
+            popupBox.setScaleX(1f - 0.08f * f);
+            popupBox.setScaleY(1f - 0.08f * f);
+            popupBox.setTranslationX(dir * dp(24) * f);
+        }
+        @Override public void onBackCancelled() {
+            if (popupBox != null) popupBox.animate().scaleX(1f).scaleY(1f).translationX(0f).setDuration(200).setInterpolator(Ui.MOVE).start();
+        }
+        @Override public void onBackInvoked() { goBack(); }
     }
 
     @Override
@@ -879,18 +1336,19 @@ public class MainActivity extends Activity {
     public void onBackPressed() { goBack(); }   // Android 12 and older
 
     private void goBack() {
-        if (popupBox != null) { closePopup(); return; }
-        if (web.canGoBack()) { web.goBack(); return; }
+        if (sheet.isShowing()) { sheet.dismiss(); return; }
+        if (customView != null) { hideCustomView(); return; }
+        if (popupBox != null) { closePopup(true); return; }
+        if (web.canGoBack()) { web.goBack(); updateBack(); return; }
         moveTaskToBack(true);   // keep the app (and its sign-in) ready instead of closing it
     }
 
     // ------------------------------------------------------------------ edge-to-edge (Android 15+)
 
     private void applyEdgeToEdge() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) c.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
-        }
+        // the bars' colours and icons follow the page (refreshBars); no grey scrim over the navigation bar
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setStatusBarContrastEnforced(false);
         if (Build.VERSION.SDK_INT < 35) return;   // older Android keeps the page between the bars
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override
@@ -923,8 +1381,9 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Messages now appear as a bar at the bottom (Snack), not as an Android toast. */
     private void toast(String text) {
-        Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+        if (snack != null) snack.show(text, Snack.INFO);
     }
 
     private int dp(int v) {

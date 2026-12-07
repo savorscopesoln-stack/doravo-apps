@@ -178,10 +178,12 @@ if (commits.status === 409) {
 }
 
 const notes = opt("--notes") || `Doravo Core apps ${VERSION}.\n\nInstalled apps update themselves. New installs: download Doravo-Core.apk (Android), Doravo-Core-Setup.exe (Windows) or Doravo-Core-Portable.exe (Windows, no installing).`;
+// 1.3.0: a fixed last line the website reads (landing page: the version of each app on GitHub)
+const notesWithVersions = `${notes.trim()}\n\nApp versions: Android ${AND_V}, Windows ${WIN_V}.`;
 let rel;
 if (prev && prev.tag_name === TAG) rel = prev;   // --replace
 else {
-  const r = await gh("POST", `/repos/${REPO}/releases`, { tag_name: TAG, name: `Doravo Core apps ${VERSION}`, body: notes, draft: true, prerelease: false });
+  const r = await gh("POST", `/repos/${REPO}/releases`, { tag_name: TAG, name: `Doravo Core apps ${VERSION}`, body: notesWithVersions, draft: true, prerelease: false });
   if (!r.ok) die(`Could not create the release (${r.status}): ${JSON.stringify(r.data)}`);
   rel = r.data;
 }

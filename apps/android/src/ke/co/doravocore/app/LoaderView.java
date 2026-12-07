@@ -60,12 +60,10 @@ public class LoaderView extends FrameLayout {
         addView(anim, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         retry = new Button(c);
         retry.setText("Try again");
-        retry.setAllCaps(false);
-        retry.setTextColor(dark ? Color.parseColor("#E8A0A8") : Color.parseColor("#8B1E2D"));
-        retry.setBackgroundColor(Color.TRANSPARENT);
+        Ui.styleButton(retry, Ui.palette(dark), false);   // 1.3.0: outlined pill with a ripple
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(new OnClickListener() {
-            @Override public void onClick(View v) { retry.setVisibility(View.GONE); onRetry.run(); }
+            @Override public void onClick(View v) { Ui.haptic(v, Ui.TICK); retry.setVisibility(View.GONE); onRetry.run(); }
         });
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = Math.round(56 * c.getResources().getDisplayMetrics().density);
@@ -100,6 +98,7 @@ public class LoaderView extends FrameLayout {
         int msgIndex = 0; long msgAt = started; String msgShown = MSG[0], msgNext = null;
         int tipIndex = (int) (Math.random() * TIPS.length); long tipAt = 0; String tipNext = null;
         boolean slow = false; long slowAt = 0;
+        boolean retryPosted = false;
         StaticLayout tipLayout; String tipLayoutFor; int tipLayoutWidth;
 
         Anim(Context c, boolean dark) {
@@ -141,7 +140,7 @@ public class LoaderView extends FrameLayout {
         void restart() {
             started = SystemClock.uptimeMillis();
             shownProgress = 6f; creep = 6f; msgIndex = 0; msgShown = MSG[0]; msgNext = null; msgAt = started;
-            slow = false; tipNext = null;
+            slow = false; tipNext = null; retryPosted = false;
             postInvalidateOnAnimation();
         }
 
@@ -179,7 +178,10 @@ public class LoaderView extends FrameLayout {
             if (msgNext != null && now - msgAt >= 300) { msgShown = msgNext; msgNext = null; }
             if (slow && now - tipAt > TIP_EVERY_MS) { tipAt = now; tipNext = TIPS[(tipIndex + 1) % TIPS.length]; }
             if (tipNext != null && now - tipAt >= 300) { tipIndex = (tipIndex + 1) % TIPS.length; tipNext = null; }
-            if (since > RETRY_AFTER_MS && retry.getVisibility() != View.VISIBLE) post(new Runnable() { public void run() { retry.setVisibility(View.VISIBLE); } });
+            if (since > RETRY_AFTER_MS && !retryPosted) { retryPosted = true; post(new Runnable() { public void run() {
+                retry.setVisibility(View.VISIBLE); retry.setAlpha(0f); retry.setTranslationY(16 * d);
+                retry.animate().alpha(1f).translationY(0f).setDuration(320).setInterpolator(Ui.ENTER).start();
+            } }); }
 
             // background and glow
             c.drawColor(bg);

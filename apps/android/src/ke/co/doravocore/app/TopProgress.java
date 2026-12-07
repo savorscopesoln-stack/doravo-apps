@@ -16,7 +16,7 @@ import android.view.View;
  */
 public class TopProgress extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int accent, accent2;
+    private int accent, accent2;
     private float shown = 0f, target = 0f, alpha = 0f;
     private boolean active = false;
     private long lastFrame = 0, doneAt = 0;
@@ -26,6 +26,12 @@ public class TopProgress extends View {
         accent = Color.parseColor(dark ? "#E8A0A8" : "#8B1E2D");
         accent2 = Color.parseColor(dark ? "#B84C5C" : "#D98A95");
         setWillNotDraw(false);
+    }
+
+    /** The page switched between light and dark (1.3.0). */
+    public void setDark(boolean dark) {
+        accent = Color.parseColor(dark ? "#E8A0A8" : "#8B1E2D");
+        accent2 = Color.parseColor(dark ? "#B84C5C" : "#D98A95");
     }
 
     public void start() {

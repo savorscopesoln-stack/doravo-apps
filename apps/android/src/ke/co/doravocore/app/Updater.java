@@ -137,8 +137,13 @@ final class Updater {
     }
 
     static boolean onBusyPage(Context c) {
-        String u = prefs(c).getString("page", "");
-        try { u = Uri.parse(u).getPath(); } catch (Exception ignored) { }
+        return busyUrl(prefs(c).getString("page", ""));
+    }
+
+    /** An exam or quiz page (1.3.0: also used to turn pull-to-refresh off there). */
+    static boolean busyUrl(String url) {
+        String u = url;
+        try { u = Uri.parse(url).getPath(); } catch (Exception ignored) { }
         return u != null && BUSY_PAGE.matcher(u).find();
     }
 

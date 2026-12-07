@@ -1,13 +1,18 @@
 /* Doravo Core for Windows: the school's Doravo site in its own window.
    Everything (sign-in, offline copies, exams) is the website itself; this file adds what a
    desktop app needs: one window, saved downloads, printing, camera/location for check-in,
-   copy/paste menu, external links in the browser and an offline page. */
+   copy/paste menu, external links in the browser and an offline page.
+   1.3.0 (native polish): find in page (Ctrl+F), the window comes back where it can be seen, zoom is
+   remembered, the title bar and menus follow the page's light/dark theme, download progress on the
+   taskbar, mouse back/forward buttons, Help > Check for updates, and a new offline page that tries
+   again by itself. */
 "use strict";
 
-const { app, BrowserWindow, WebContentsView, Menu, Notification, session, shell, dialog } = require("electron");
+const { app, BrowserWindow, WebContentsView, Menu, Notification, session, shell, dialog, ipcMain, nativeTheme, screen } = require("electron");
 const path = require("path");
 const fs = require("fs");
-const { startUpdates } = require("./updater");   // update 30: in-app updates
+const { startUpdates, checkForUpdatesNow } = require("./updater");   // update 30: in-app updates
+const winState = require("./window-state");                          // 1.3.0
 
 // DORAVO_START_URL: developers only (a local test server); the installed app always opens the real site.
 const START_URL = (!app.isPackaged && process.env.DORAVO_START_URL) || "https://www.doravocore.co.ke/login?source=app";
@@ -56,21 +61,37 @@ if (!app.requestSingleInstanceLock()) {
   const saveState = (w) => {
     try {
       const b = w.getNormalBounds();
-      fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), ...b, maximized: w.isMaximized() }));
+      fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), ...b, maximized: w.isMaximized(), zoom: w.webContents.getZoomLevel() }));
     } catch { /* ignore */ }
   };
 
   const theme = () => (readState().theme === "dark" ? "dark" : "light");   // the page's theme last time
   const saveTheme = (t) => {
-    try { fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), theme: t })); } catch { /* ignore */ }
+    try { if (readState().theme !== t) fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), theme: t })); } catch { /* ignore */ }
   };
+
+  // 1.3.0: the page went light or dark: the title bar, menus, window colour and the app's own views follow.
+  const applyTheme = (w, t) => {
+    t = t === "dark" ? "dark" : "light";
+    saveTheme(t);
+    nativeTheme.themeSource = t;
+    if (!w || w.isDestroyed()) return;
+    w.setBackgroundColor(t === "dark" ? "#0F1115" : "#F8FAFC");
+    for (const v of [w.__dvBar, w.__dvFind]) {
+      if (v && !v.webContents.isDestroyed()) v.webContents.executeJavaScript(`window.dvTheme&&dvTheme(${JSON.stringify(t)})`).catch(() => {});
+    }
+  };
+  // Injected into Doravo pages: reports theme changes through the console (no preload needed on the site).
+  const THEME_WATCH_JS = `(function(){if(window.__dvTheme)return;window.__dvTheme=1;var last='';
+    function r(){var t=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';if(t!==last){last=t;console.debug('__doravo_theme:'+t);}}
+    try{new MutationObserver(r).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}catch(e){}r();})()`;
 
   // ---------------------------------------------------------------- loading screen and top bar (update 28)
   // The window opens at once with app/loading.html over it while the site loads underneath, so nobody stares
   // at a blank window on a slow line. When the site has drawn, the loading screen fades out. Full page loads
   // after that get a thin bar along the top (app/topbar.html).
-  const localView = (file, t) => {
-    const v = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, javascript: true } });
+  const localView = (file, t, preload) => {
+    const v = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, javascript: true, ...(preload ? { preload: path.join(__dirname, preload) } : {}) } });
     v.setBackgroundColor("#00000000");
     v.webContents.loadFile(path.join(__dirname, file), { search: `theme=${t}` });
     v.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -83,6 +104,7 @@ if (!app.requestSingleInstanceLock()) {
     const loader = localView("loading.html", t);
     loader.setBackgroundColor(t === "dark" ? "#0F1115" : "#F8FAFC");
     const bar = localView("topbar.html", t);
+    w.__dvBar = bar;
     const fit = () => {
       const { width, height } = w.getContentBounds();
       if (!loader.webContents.isDestroyed()) loader.setBounds({ x: 0, y: 0, width, height });
@@ -106,9 +128,9 @@ if (!app.requestSingleInstanceLock()) {
       if (!up) return;
       up = false;
       clearTimeout(poll);
-      if (!site.getURL().startsWith("file:")) saveTheme(t);
-      // fade out, then drop it; the bar takes over for later loads
-      loader.webContents.executeJavaScript("document.body.style.transition='opacity .35s ease';document.body.style.opacity='0'").catch(() => {});
+      if (!site.getURL().startsWith("file:")) applyTheme(w, t);
+      // fade out while opening up a little (1.3.0), then drop it; the bar takes over for later loads
+      loader.webContents.executeJavaScript("document.body.style.transition='opacity .38s ease, transform .42s cubic-bezier(.2,0,0,1)';document.body.style.transform='scale(1.04)';document.body.style.opacity='0'").catch(() => {});
       setTimeout(() => {
         try { w.contentView.removeChildView(loader); loader.webContents.close(); } catch { /* window closed */ }
         try { w.contentView.addChildView(bar); fit(); } catch { /* window closed */ }
@@ -155,10 +177,25 @@ if (!app.requestSingleInstanceLock()) {
     const ua = ses.getUserAgent().replace(/\s(doravo-core|Doravo ?Core)\/\S+/gi, "").replace(/\sElectron\/\S+/, "");
     ses.setUserAgent(ua + UA_TAG);
 
+    const active = new Set();   // 1.3.0: download progress on the taskbar button
+    const showProgress = () => {
+      if (!win || win.isDestroyed()) return;
+      let got = 0, total = 0, unknown = false;
+      for (const it of active) { const t = it.getTotalBytes(); if (t > 0) { total += t; got += it.getReceivedBytes(); } else unknown = true; }
+      if (!active.size) win.setProgressBar(-1);
+      else if (unknown || !total) win.setProgressBar(2, { mode: "indeterminate" });
+      else win.setProgressBar(Math.min(1, got / total));
+    };
     ses.on("will-download", (_e, item) => {
       const target = uniquePath(downloadsDir(), item.getFilename());
       item.setSavePath(target);
+      active.add(item);
+      showProgress();
+      item.on("updated", showProgress);
       item.once("done", (_ev, state) => {
+        active.delete(item);
+        showProgress();
+        if (state === "completed" && win && !win.isDestroyed() && !win.isFocused()) win.flashFrame(true);
         reserved.delete(target.toLowerCase());
         if (state !== "completed") {
           if (state !== "cancelled") dialog.showErrorBox("Download failed", "The file could not be saved. Please try again.");
@@ -213,9 +250,30 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     wc.on("did-fail-load", (_e, code, _desc, url, isMainFrame) => {
-      // -3 = aborted (a new page started); anything else on the main page: show the offline page.
+      // -3 = aborted (a new page started); anything else on the main page: show the offline page,
+      // which tries the same address again (1.3.0).
       if (!isMainFrame || code === -3 || String(url).startsWith("file:")) return;
-      w.loadFile(path.join(__dirname, "offline.html"));
+      w.loadFile(path.join(__dirname, "offline.html"), { query: { theme: theme(), url: isDoravo(url) ? url : START_URL } });
+    });
+
+    // 1.3.0: theme changes on the page, mouse back/forward buttons, Ctrl+wheel zoom (remembered)
+    wc.on("did-finish-load", () => { if (isDoravo(wc.getURL())) wc.executeJavaScript(THEME_WATCH_JS).catch(() => {}); });
+    wc.on("console-message", (e, _level, message) => {
+      const msg = String((e && e.message) || message || "");
+      if (msg.startsWith("__doravo_theme:") && isDoravo(wc.getURL())) applyTheme(w, msg.slice(15));
+    });
+    w.on("app-command", (_e, cmd) => {
+      if (cmd === "browser-backward" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+      else if (cmd === "browser-forward" && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+      else if (cmd === "browser-refresh") wc.reload();
+    });
+    wc.on("zoom-changed", (_e, dir) => {
+      const z = Math.min(winState.ZOOM_MAX, Math.max(winState.ZOOM_MIN, wc.getZoomLevel() + (dir === "in" ? 0.5 : -0.5)));
+      wc.setZoomLevel(z);
+    });
+    wc.on("found-in-page", (_e, r) => {
+      const f = w.__dvFind;
+      if (f && !f.webContents.isDestroyed()) f.webContents.send("doravo-find-result", { active: r.activeMatchOrdinal, total: r.matches });
     });
 
     wc.on("context-menu", (_e, p) => {
@@ -225,25 +283,105 @@ if (!app.requestSingleInstanceLock()) {
       if (p.isEditable) items.push({ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" });
       else if (p.selectionText) items.push({ role: "copy" });
       if (p.linkURL && !p.linkURL.startsWith("blob:")) items.push({ type: "separator" }, { label: "Copy link", click: () => require("electron").clipboard.writeText(p.linkURL) }, { label: "Open link in browser", click: () => openOutside(p.linkURL) });
-      if (!items.length) items.push({ label: "Back", enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: "Reload", click: () => wc.reload() }, { label: "Print…", click: () => wc.print() });
+      if (p.mediaType === "image" && p.srcURL && !p.isEditable) {
+        if (items.length) items.push({ type: "separator" });
+        items.push({ label: "Copy image", click: () => wc.copyImageAt(p.x, p.y) }, { label: "Save image as…", click: () => wc.downloadURL(p.srcURL) });
+      }
+      if (p.selectionText && !p.isEditable) items.push({ label: `Find “${p.selectionText.trim().slice(0, 24)}${p.selectionText.trim().length > 24 ? "…" : ""}” on this page`, click: () => openFind(w, p.selectionText.trim()) });
+      if (!items.length) {
+        items.push(
+          { label: "Back", accelerator: "Alt+Left", enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
+          { label: "Forward", accelerator: "Alt+Right", enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
+          { label: "Reload", accelerator: "F5", click: () => wc.reload() },
+          { type: "separator" },
+          { label: "Find on this page…", accelerator: "CmdOrCtrl+F", click: () => openFind(w) },
+          { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => wc.print() },
+        );
+      }
       Menu.buildFromTemplate(items).popup({ window: w });
     });
   };
 
+  // ---------------------------------------------------------------- find in page (1.3.0)
+  const FIND_W = 420, FIND_H = 62;
+  const placeFind = (w) => {
+    const f = w.__dvFind;
+    if (!f) return;
+    const { width } = w.getContentBounds();
+    f.setBounds({ x: Math.max(0, width - FIND_W - 18), y: 4, width: Math.min(FIND_W, width), height: FIND_H });
+  };
+  const openFind = (w, text) => {
+    if (!w || w.isDestroyed()) return;
+    if (!w.__dvFind) {
+      const f = localView("find.html", theme(), "find-preload.js");
+      w.__dvFind = f;
+      w.on("resize", () => placeFind(w));
+      f.webContents.once("did-finish-load", () => f.webContents.send("doravo-find-open", { theme: theme(), text: text || "" }));
+    } else {
+      w.__dvFind.webContents.send("doravo-find-open", { theme: theme(), text: text || "" });
+    }
+    if (!w.__dvFindOn) { w.contentView.addChildView(w.__dvFind); w.__dvFindOn = true; }
+    placeFind(w);
+    w.__dvFind.webContents.focus();
+  };
+  const closeFind = (w) => {
+    if (!w || w.isDestroyed() || !w.__dvFindOn) return;
+    w.webContents.stopFindInPage("clearSelection");
+    try { w.__dvFind.webContents.send("doravo-find-closed"); w.contentView.removeChildView(w.__dvFind); } catch { /* closed */ }
+    w.__dvFindOn = false;
+    w.webContents.focus();
+  };
+  const findOwner = (sender) => BrowserWindow.getAllWindows().find((w) => w.__dvFind && w.__dvFind.webContents === sender);
+  ipcMain.on("doravo-find", (e, q) => {
+    const w = findOwner(e.sender);
+    if (!w || !q || typeof q.text !== "string") return;
+    if (!q.text) { w.webContents.stopFindInPage("clearSelection"); return; }
+    w.webContents.findInPage(q.text, { forward: q.forward !== false, findNext: !!q.findNext });
+  });
+  ipcMain.on("doravo-find-close", (e) => closeFind(findOwner(e.sender)));
+
+  // ---------------------------------------------------------------- the main window
   const createWindow = () => {
     const st = readState();
+    const b = winState.fitBounds(st, screen.getAllDisplays());   // 1.3.0: never out of sight
     win = new BrowserWindow({
-      x: st.x, y: st.y, width: st.width || 1280, height: st.height || 820, minWidth: 360, minHeight: 480,
+      ...b, minWidth: winState.MIN.width, minHeight: winState.MIN.height,
       title: "Doravo Core", backgroundColor: theme() === "dark" ? "#0F1115" : "#F8FAFC", show: false, autoHideMenuBar: false,
       icon: path.join(__dirname, "icon.png"),
       webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: true },
     });
+    nativeTheme.themeSource = theme();
     if (st.maximized) win.maximize();
     win.on("close", () => saveState(win));
     wire(win);
     addLoader(win);
+    let zoom = winState.zoomLevel(st);   // Chromium then keeps it for the Doravo site
+    win.webContents.on("did-finish-load", () => {
+      if (!zoom || !win || win.isDestroyed() || !isDoravo(win.webContents.getURL())) return;
+      win.webContents.setZoomLevel(zoom);
+      zoom = 0;
+    });
+    win.webContents.on("before-input-event", (e, input) => {
+      if (input.type === "keyDown" && input.key === "Escape" && win.__dvFindOn) { e.preventDefault(); closeFind(win); }
+    });
     win.show();            // at once: the loading screen is local, so the window is never blank
     win.loadURL(START_URL);
+  };
+
+  // Help > Check for updates (1.3.0)
+  const checkUpdates = async () => {
+    const w = focused();
+    const r = await checkForUpdatesNow();
+    const msg = {
+      dev: ["Updates", "This copy of Doravo was not installed from a release, so it does not update itself."],
+      offline: ["No internet", "Doravo checks for updates when this computer is online."],
+      busy: ["Checking", "Doravo is already checking for updates. Try again in a minute."],
+      latest: ["Doravo is up to date", `You have the newest version, ${VERSION}.`],
+      downloading: ["Update found", `Version ${r.version} is downloading in the background. It installs by itself when you close Doravo.`],
+      ready: ["Update ready", `Version ${r.version} has been downloaded. Close Doravo to install it; it opens again as the new version.`],
+      error: ["Could not check", "Doravo could not check for updates just now. It tries again by itself every few hours."],
+    }[r.state] || ["Updates", "Doravo checks for updates by itself."];
+    dialog.showMessageBox(w, { type: r.state === "error" ? "warning" : "info", title: "Doravo Core updates", message: msg[0], detail: msg[1] });
   };
 
   // ---------------------------------------------------------------- menu
@@ -252,15 +390,21 @@ if (!app.requestSingleInstanceLock()) {
     { label: "File", submenu: [
       { label: "Home", accelerator: "Alt+Home", click: () => win && win.loadURL(START_URL) },
       { label: "Print…", accelerator: "CmdOrCtrl+P", click: () => focused() && focused().webContents.print() },
-      { label: "Open the Downloads › Doravo folder", click: () => shell.openPath(downloadsDir()) },
+      { label: "Open the Downloads › Doravo folder", accelerator: "CmdOrCtrl+J", click: () => shell.openPath(downloadsDir()) },
       { type: "separator" },
       { role: "quit", label: "Exit" },
     ] },
-    { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },
+    { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" },
+      { type: "separator" },
+      { label: "Find on this page…", accelerator: "CmdOrCtrl+F", click: () => openFind(win) },
+      { label: "Find next", accelerator: "F3", click: () => openFind(win) },
+    ] },
     { label: "View", submenu: [
       { label: "Back", accelerator: "Alt+Left", click: () => { const wc = focused() && focused().webContents; if (wc && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); } },
       { label: "Forward", accelerator: "Alt+Right", click: () => { const wc = focused() && focused().webContents; if (wc && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward(); } },
       { role: "reload", accelerator: "F5" },
+      { label: "Reload (Ctrl+R)", accelerator: "CmdOrCtrl+R", visible: false, click: () => focused() && focused().webContents.reload() },
+      { label: "Reload without saved copies", accelerator: "CmdOrCtrl+Shift+R", click: () => focused() && focused().webContents.reloadIgnoringCache() },
       { type: "separator" },
       { role: "zoomIn", accelerator: "CmdOrCtrl+=" }, { role: "zoomOut" }, { role: "resetZoom" },
       { type: "separator" },
@@ -269,6 +413,10 @@ if (!app.requestSingleInstanceLock()) {
     { label: "Help", submenu: [
       { label: "Doravo Core website", click: () => shell.openExternal("https://www.doravocore.co.ke") },
       { label: "Open this page in your browser", click: () => { const u = focused() && focused().webContents.getURL(); if (u && isDoravo(u)) shell.openExternal(u); } },
+      { type: "separator" },
+      { label: "Check for updates…", click: () => checkUpdates() },
+      { label: "Keyboard shortcuts", click: () => dialog.showMessageBox(focused(), { type: "info", title: "Keyboard shortcuts", message: "Keyboard shortcuts",
+        detail: "Ctrl+F  Find on this page\nF3  Find next\nF5 or Ctrl+R  Reload\nAlt+Left / Alt+Right  Back / Forward\nAlt+Home  Home\nCtrl+P  Print\nCtrl+J  Downloads folder\nCtrl+ + / Ctrl+ - / Ctrl+0  Zoom in / out / reset\nF11  Full screen\n\nThe back and forward buttons on a mouse work too." }) },
       { type: "separator" },
       { label: `About Doravo Core (version ${VERSION})`, click: () => dialog.showMessageBox(focused(), { type: "info", title: "Doravo Core", message: `Doravo Core for Windows\nVersion ${VERSION}`, detail: "School management by Doravo.\nwww.doravocore.co.ke" }) },
     ] },

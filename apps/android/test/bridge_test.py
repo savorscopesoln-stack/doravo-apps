@@ -29,6 +29,20 @@ window.fileSaver = function (blob, name) {
 document.getElementById('csv').href = URL.createObjectURL(new Blob(['a,b\\n1,2'], { type: 'text/csv' }));
 </script></body></html>"""
 
+PAGE13 = """<!doctype html><html data-theme="light"><head><meta name="theme-color" content="#8B1E2D"></head>
+<body style="margin:0"><header style="height:80px">Top</header>
+<div id="list" style="height:300px;overflow:auto"><div style="height:2000px">Long list</div></div>
+<input id="name" style="display:block;height:40px">
+<script>
+window.calls = [];
+window.DoravoNative = {
+  saveFile: function () {}, print: function () {}, printWindow: function () {}, toast: function () {}, retry: function () {}, version: function () { return 'test'; },
+  pullable: function (ok) { calls.push({ fn: 'pullable', ok: ok }); },
+  chrome: function (c, t) { calls.push({ fn: 'chrome', c: c, t: t }); },
+  haptic: function (k) { calls.push({ fn: 'haptic', k: k }); }
+};
+</script></body></html>"""
+
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
@@ -87,6 +101,45 @@ async def main():
             await pg.click("#plain")
         c = await calls()
         check("ordinary links are left alone", c == [] and pg.url.endswith("/other"), pg.url)
+
+        # ---- 1.3.0: pull-to-refresh report, bar colours, haptics (a touch screen this time)
+        tctx = await b.new_context(has_touch=True, viewport={"width": 400, "height": 700})
+        tp = await tctx.new_page()
+        await tctx.route("https://www.doravocore.co.ke/**", lambda r: r.fulfill(status=200, content_type="text/html", body=PAGE13))
+        tp.on("pageerror", lambda e: errors.append(str(e)))
+        await tp.goto("https://www.doravocore.co.ke/app")
+        await tp.evaluate(BRIDGE)
+        async def native():
+            await tp.wait_for_timeout(250)
+            return await tp.evaluate("window.calls.splice(0)")
+
+        c = await native()
+        check("1.3.0: the page colour and theme are reported", {"fn": "chrome", "c": "#8B1E2D", "t": "light"} in c, json.dumps(c))
+        await tp.evaluate("document.documentElement.setAttribute('data-theme','dark'); document.querySelector('meta[name=theme-color]').setAttribute('content','#0F1115')")
+        c = await native()
+        check("1.3.0: a switch to dark is reported", c and c[-1] == {"fn": "chrome", "c": "#0F1115", "t": "dark"}, json.dumps(c))
+
+        await tp.touchscreen.tap(200, 40)
+        c = await native()
+        check("1.3.0: touch at the top of an unscrolled page allows a pull", {"fn": "pullable", "ok": True} in c, json.dumps(c))
+        await tp.evaluate("document.getElementById('list').scrollTop = 120")
+        await tp.touchscreen.tap(200, 300)
+        c = await native()
+        check("1.3.0: touch inside a scrolled list does not", {"fn": "pullable", "ok": False} in c and {"fn": "pullable", "ok": True} not in c, json.dumps(c))
+        await tp.evaluate("document.getElementById('list').scrollTop = 0")
+        await tp.fill("#name", "Jane")
+        await tp.touchscreen.tap(200, 40)
+        c = await native()
+        check("1.3.0: no pull once something has been typed on the page", {"fn": "pullable", "ok": False} in c and {"fn": "pullable", "ok": True} not in c, json.dumps(c))
+        await tp.evaluate("history.pushState({}, '', '/other-page'); document.body.insertAdjacentHTML('beforeend', '<div role=dialog aria-modal=true>Dialog</div>')")
+        await tp.touchscreen.tap(200, 40)
+        c = await native()
+        check("1.3.0: no pull while a dialog is open", {"fn": "pullable", "ok": False} in c and {"fn": "pullable", "ok": True} not in c, json.dumps(c))
+
+        await tp.evaluate("navigator.vibrate(60); navigator.vibrate([10, 10]); navigator.vibrate(0)")
+        c = await native()
+        check("1.3.0: navigator.vibrate becomes a haptic tick", [x for x in c if x["fn"] == "haptic"] == [{"fn": "haptic", "k": "confirm"}, {"fn": "haptic", "k": "tick"}], json.dumps(c))
+        await tctx.close()
 
         check("no page errors", not errors, "; ".join(errors))
         await b.close()
