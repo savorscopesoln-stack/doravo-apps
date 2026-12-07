@@ -1,0 +1,25 @@
+# Doravo Core project (update 30). frontend/ and backend/ also have their own .gitignore.
+
+# SECRETS: never commit these. The repository is public.
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+apps/android/keys/
+
+# built or downloaded, not source
+node_modules/
+dist/
+apps/android/build/
+apps/android/out/
+apps/windows/out/
+apps/release/out/
+apps/release/*.apk
+apps/release/*.aab
+backend/uploads/*
+!backend/uploads/.gitkeep
+*.log
+.DS_Store
+Thumbs.db

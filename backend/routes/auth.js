@@ -1,0 +1,767 @@
+const express = require("express");
+const router = express.Router();
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+const { sql, poolPromise, getPool, listTenantKeys } = require("../config/db");
+const { protect, requirePage } = require("../middleware/authMiddleware");
+const { verifyToken } = require("../utils/totp");
+const FA = require("../utils/financeAccount");
+const { signSession, pwvOf, isLongSessionRole, LONG_TTL_S, requireRecentAuth } = require("../utils/sessionToken");
+
+// Password every admin-reset account is set back to. Kept as one named
+// constant so it's easy to change later without hunting through the file.
+const DEFAULT_RESET_PASSWORD = "1234";
+
+// Whitelisted so a table name can never be built from unchecked input.
+const SOURCE_TABLE = {
+  Users: "Users",
+  Students: "Students",
+  Teachers: "Teachers",
+};
+
+/* =========================================================
+   LOGIN (ALL USERS - MULTI-TENANT)
+   ─────────────────────────────────────────────────────────
+   Tries every configured tenant database in turn — the "default"
+   DB first, then any extra tenants listed in DB_TENANTS (e.g.
+   "eregi") — checking Users, then Students, then Teachers in each,
+   until a matching username is found, instead of only ever looking
+   at one hard-coded database. See config/db.js for how tenants are
+   declared. Whichever DB the match came from is stamped into the
+   JWT as `tenant`, so later requests (server.js's DB middleware)
+   get routed back to that same database automatically.
+========================================================= */
+/* Brute-force guard for sign-in (R8 F13). Only FAILED attempts count, so a whole school signing in
+   from one NAT address is never slowed down by successful logins:
+     - 10 failures for one username from one address in 10 minutes -> that pair waits;
+     - 100 failures from one address in 10 minutes (any usernames) -> that address waits.
+   A successful sign-in clears its username's counter. In-memory per server process, like the
+   other limiters here. The client address is the FIRST X-Forwarded-For entry (Render proxy). */
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_PER_USER = 10;
+const LOGIN_MAX_PER_IP = 100;
+const loginFails = new Map(); // key -> [timestamps]
+const loginIp = (req) => String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+const recentFails = (key, now) => {
+  const list = (loginFails.get(key) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (list.length) loginFails.set(key, list); else loginFails.delete(key);
+  return list;
+};
+const loginGuard = (req, res, next) => {
+  const now = Date.now();
+  if (loginFails.size > 50000) loginFails.clear(); // memory cap under a flood
+  const ip = loginIp(req);
+  const user = String((req.body && req.body.username) || "").trim().toLowerCase().slice(0, 100);
+  const ipKey = "ip:" + ip;
+  const userKey = "u:" + ip + ":" + user;
+  if (recentFails(ipKey, now).length >= LOGIN_MAX_PER_IP || (user && recentFails(userKey, now).length >= LOGIN_MAX_PER_USER)) {
+    return res.status(429).json({ message: "Too many failed sign-in attempts. Please wait 10 minutes and try again, or ask an administrator to reset your password." });
+  }
+  res.on("finish", () => {
+    if (res.statusCode === 401) {
+      const t = Date.now();
+      loginFails.set(ipKey, [...recentFails(ipKey, t), t]);
+      if (user) loginFails.set(userKey, [...recentFails(userKey, t), t]);
+    } else if (res.statusCode >= 200 && res.statusCode < 300 && user) {
+      loginFails.delete(userKey);
+    }
+  });
+  next();
+};
+router._loginFails = loginFails; // tests only
+
+router.post("/login", loginGuard, async (req, res) => {
+  try {
+    let { username, password } = req.body;
+
+    if (!username || !password) {
+      return res.status(400).json({
+        message: "Username and password required"
+      });
+    }
+
+    // ================= NORMALIZE INPUT =================
+    username = username.trim();
+
+    /* ================= FINANCE ACCOUNT (environment) =================
+       Doravo Finance is defined by environment variables (utils/financeAccount.js), not by a
+       database row. Its username is reserved: it is answered here and never looked up in any
+       school's tables, so a school cannot shadow it, and a wrong password never falls through. */
+    if (FA.isFinanceUsername(username)) {
+      if (!(await FA.checkPassword(username, password))) {
+        return res.status(401).json({ message: "Invalid username or password" });
+      }
+      const home = FA.homeTenant(listTenantKeys());
+      if (FA.mfaRequired()) {
+        const mfaToken = jwt.sign({ envFinance: true, tenant: home, mfaPending: true }, process.env.JWT_SECRET || "doravo_core_secret", { expiresIn: "5m" });
+        return res.json({ mfaRequired: true, mfaToken });
+      }
+      const fu = FA.financeUser(home);
+      const token = signSession({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: home, mustChangePassword: false, profileIncomplete: false }); // 1 day (finance)
+      return res.json({ token, user: fu });
+    }
+
+    let user = null;
+    let source = null;
+    let tenant = null;
+
+    // The same username (e.g. "admin") can exist in several schools' databases.
+    // The old loop stopped at the FIRST tenant that had the username, so a
+    // second school's admin was checked against the wrong school's password
+    // (or, if the passwords happened to match, signed into the wrong school).
+    // Collect every tenant that has the username, then keep only the ones
+    // whose password actually matches.
+    const candidates = [];
+    const wantedTenant = String(req.body?.tenant || req.body?.school || "").trim().toLowerCase();
+
+    for (const tenantKey of listTenantKeys()) {
+      if (wantedTenant && tenantKey !== wantedTenant) continue;
+      const pool = await getPool(tenantKey);
+      let found = null;
+
+      /* ================= USERS ================= */
+      const userRes = await pool.request()
+        .input("username", sql.NVarChar, username)
+        .query("SELECT * FROM Users WHERE username = @username");
+      if (userRes.recordset.length > 0) found = { user: userRes.recordset[0], source: "Users" };
+
+      /* ================= STUDENTS ================= */
+      if (!found) {
+        const studentRes = await pool.request()
+          .input("username", sql.NVarChar, username)
+          .query("SELECT * FROM Students WHERE username = @username");
+        if (studentRes.recordset.length > 0) found = { user: studentRes.recordset[0], source: "Students" };
+      }
+
+      /* ================= TEACHERS ================= */
+      if (!found) {
+        const teacherRes = await pool.request()
+          .input("staffId", sql.NVarChar, username)
+          .query("SELECT * FROM Teachers WHERE username = @staffId");
+        if (teacherRes.recordset.length > 0) found = { user: teacherRes.recordset[0], source: "Teachers" };
+      }
+
+      if (found) candidates.push({ ...found, tenant: tenantKey });
+    }
+
+    let precomputedMatch = null;
+    if (candidates.length === 1) {
+      ({ user, source, tenant } = candidates[0]);
+    } else if (candidates.length > 1) {
+      const matching = [];
+      for (const c of candidates) {
+        if (c.user.password && (await bcrypt.compare(password, c.user.password))) matching.push(c);
+      }
+      if (matching.length > 1) {
+        return res.status(409).json({
+          message: "This username and password exist in more than one school. Please contact support so the account can be told apart.",
+        });
+      }
+      if (matching.length === 1) {
+        ({ user, source, tenant } = matching[0]);
+        precomputedMatch = true;
+      } else {
+        // none match — behave like any wrong password, without hinting which school has the username
+        return res.status(401).json({ message: "Invalid username or password" });
+      }
+    }
+
+    /* ================= NOT FOUND (in any tenant) ================= */
+    if (!user) {
+      return res.status(401).json({
+        message: "Invalid username or password"
+      });
+    }
+
+    console.log("Lookup result:", { username, found: !!user, source, tenant });
+
+    /* ================= PASSWORD CHECK ================= */
+    if (!user.password) {
+      return res.status(401).json({
+        message: "Account password missing or not set"
+      });
+    }
+
+    const isMatch = precomputedMatch === true ? true : await bcrypt.compare(password, user.password);
+
+    if (!isMatch) {
+      return res.status(401).json({
+        message: "Invalid username or password"
+      });
+    }
+    /* ================= ROLE SYSTEM =================
+       Four account tiers exist in the Users table now:
+       "admin" (full access, every page), "sub_admin" and
+       "sub_admin_2" (limited admin capabilities AND limited to
+       whichever pages were granted at setup — two independent,
+       equally-capable tiers), and "module_admin" (FULL admin
+       capabilities, same as "admin", but still limited to whichever
+       pages were granted at setup — see authMiddleware.js's
+       authorize()/requirePage() for exactly how each tier is
+       enforced). Any legacy "staff" rows are migrated to
+       "sub_admin" on server boot (ensureSchema), but the
+       fallback below covers it defensively too. */
+    let role = "user";
+    let permissions = [];
+
+    if (source === "Students") {
+      role = "student";
+    } 
+    else if (source === "Teachers") {
+      role = "teacher";
+    } 
+    else {
+      const dbRole = (user.role || "").toLowerCase();
+
+      if (dbRole === "admin") role = "admin";
+      else if (dbRole === "sub_admin" || dbRole === "staff") role = "sub_admin";
+      else if (dbRole === "sub_admin_2") role = "sub_admin_2";
+      // "module_admin" — full admin CAPABILITIES (see authMiddleware.js's
+      // authorize() bypass), but page access is limited by its own
+      // permissions list, same as the sub_admin tiers just above.
+      else if (dbRole === "module_admin") role = "module_admin";
+      // "finance" — Doravo Finance (wallet/credit-ledger system).
+      // Deliberately NOT given the authorize() admin bypass anywhere —
+      // see middleware/financeAuth.js's financeOnly, which every
+      // routes/finance.js endpoint uses instead of authorize("finance").
+      // A Users row with role "finance" is NOT honoured any more: the finance account lives only
+      // in the environment (utils/financeAccount.js), so a database edit can never create one.
+      else if (dbRole === "finance") {
+        return res.status(401).json({ message: "Invalid username or password" });
+      }
+
+      if (role === "sub_admin" || role === "sub_admin_2" || role === "module_admin") {
+        try {
+          const parsed = JSON.parse(user.permissions || "[]");
+          permissions = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          permissions = [];
+        }
+      }
+    }
+
+    /* ================= TOKEN =================
+       profileIncomplete only ever applies to students (see
+       Students.profileCompleted in ensureSchema.js) — it drives the
+       "complete your profile" step shown right after their first
+       forced password change. */
+    const mustChangePassword = !!user.mustChangePassword;
+    const profileIncomplete = source === "Students" && !user.profileCompleted;
+
+    // Students and teachers: 30-day sliding sign-in (the installed app); everyone else: 1 day. utils/sessionToken.js
+    const token = signSession({
+      id: user.id,
+      username: user.username,
+      role,
+      permissions,
+      source,
+      tenant,
+      mustChangePassword,
+      profileIncomplete,
+      isMaster: !!user.isMaster,
+      pwv: pwvOf(user.password),
+    });
+
+    /* ================= RESPONSE ================= */
+    return res.json({
+      token,
+      user: {
+        id: user.id,
+        username: user.username,
+        name: user.name || "",
+        role,
+        permissions,
+        source,
+        tenant,
+        subject: user.subject || null,
+        photoUrl: user.photoUrl || null,
+        mustChangePassword,
+        profileIncomplete,
+        isMaster: !!user.isMaster,
+      }
+    });
+
+  } catch (err) {
+    console.log("LOGIN ERROR:", err);
+    return res.status(500).json({
+      message: "Server error"
+    });
+  }
+});
+
+/* =========================================================
+   REPORT LINK — open a student's report form without a password
+   The link token (utils/reportLink.js) arrives as a Bearer token, so
+   server.js's DB middleware already routes the request to the right
+   school's database from its `tenant` claim. It is swapped here for a
+   2-hour, REPORT-ONLY student session (see authMiddleware.js). Public,
+   so it is rate-limited per IP.
+========================================================= */
+const reportLinkHits = new Map(); // ip -> [timestamps]
+router.post("/report-link", async (req, res) => {
+  try {
+    const now = Date.now();
+    const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+    const recent = (reportLinkHits.get(ip) || []).filter((t) => now - t < 60_000);
+    if (recent.length >= 30) return res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." });
+    recent.push(now);
+    reportLinkHits.set(ip, recent);
+    if (reportLinkHits.size > 5000) reportLinkHits.clear();
+
+    const { verifyReportLink, signReportSession } = require("../utils/reportLink");
+    const header = req.headers.authorization || "";
+    const linkToken = header.startsWith("Bearer ") ? header.slice(7) : String(req.body?.token || "");
+    let link;
+    try {
+      link = verifyReportLink(linkToken);
+    } catch (e) {
+      const expired = e.name === "TokenExpiredError";
+      return res.status(401).json({
+        expired,
+        message: expired ? "This link has expired. Please ask your school for a new one." : "This link is not valid.",
+      });
+    }
+
+    const tenant = link.tenant || "default";
+    const pool = await getPool(tenant);
+    const r = await pool.request().input("id", link.sid).query(
+      `SELECT * FROM Students WHERE id = @id`
+    );
+    const student = r.recordset[0];
+    if (!student) return res.status(404).json({ message: "This student record could not be found." });
+
+    // Report Download Link → "When can students download?": window + what is on offer.
+    const { checkDownload, publicView } = require("../utils/downloadAccess");
+    const gate = await checkDownload(pool, "any");
+    if (!gate.ok) return res.status(gate.status).json({ code: gate.code, message: gate.message });
+
+    return res.json({
+      token: signReportSession({ student, tenant, mode: gate.access.mode, src: "link" }),
+      downloads: publicView(gate.access),
+      user: {
+        id: student.id, username: student.username, name: student.name || "", role: "student",
+        source: "Students", tenant, photoUrl: student.photoUrl || null, reportLinkSession: true,
+      },
+    });
+  } catch (err) {
+    console.log("REPORT LINK ERROR:", err);
+    return res.status(500).json({ message: "Could not open this link. Please try again." });
+  }
+});
+
+/* =========================================================
+   TRANSCRIPT LINK — a student downloads their own transcript PDF
+   GET with the link token as a Bearer token (so server.js's DB middleware
+   picks the right school database from its `tenant` claim). Returns the PDF.
+   Public + rate-limited (shares the report-link limiter above).
+========================================================= */
+/* Shared by the PDF download and the on-screen view below: rate limit, verify the link token, pick the school's
+   database from it, and apply the open/close window. Sends the error response itself and returns null when it fails. */
+const openTranscriptLink = async (req, res) => {
+  const now = Date.now();
+  const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+  const recent = (reportLinkHits.get(ip) || []).filter((t) => now - t < 60_000);
+  if (recent.length >= 30) { res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." }); return null; }
+  recent.push(now);
+  reportLinkHits.set(ip, recent);
+
+  const { verifyTranscriptLink } = require("../utils/reportLink");
+  const header = req.headers.authorization || "";
+  let link;
+  try {
+    link = verifyTranscriptLink(header.startsWith("Bearer ") ? header.slice(7) : "");
+  } catch (e) {
+    const expired = e.name === "TokenExpiredError";
+    res.status(401).json({
+      expired,
+      message: expired ? "This link has expired. Please ask your school for a new one." : "This link is not valid.",
+    });
+    return null;
+  }
+
+  const pool = await getPool(link.tenant || "default");
+  // Student fees: a transcript can be paused while fees are overdue (Fees ▸ Locks & notices).
+  const { checkFeesCleared } = require("../middleware/feeLock");
+  const feeBlock = await checkFeesCleared({ pool, tenant: link.tenant || "default", studentId: link.sid, feature: "transcripts" });
+  if (feeBlock) { res.status(402).json(feeBlock); return null; }
+  const { checkDownload } = require("../utils/downloadAccess");
+  // A link the school sent for ONE student's transcript obeys the open/close window only (not the "what is offered" button).
+  const gate = await checkDownload(pool, "any");
+  if (!gate.ok) { res.status(gate.status).json({ code: gate.code, message: gate.message }); return null; }
+  return { link, pool, gate };
+};
+
+const transcriptLinkOptions = ({ link, gate }) => ({
+  scope: "student", studentId: Number(link.sid), examId: link.exam || null,
+  requirePhoto: gate.access?.requirePhoto !== false, allowedExamIds: gate.access?.transcriptExamIds,
+});
+const transcriptLinkFailure = (res, result) => res.status(result.status).json({
+  code: result.code,
+  message: result.status === 404 ? "Your transcript isn't available yet — no released marks were found." : result.message,
+});
+
+// The transcript as data — the page draws it on screen like a report card, with the Download button on top.
+// Nothing is logged here: viewing is not downloading (the PDF route below records the download).
+router.get("/transcript-link/view", async (req, res) => {
+  try {
+    const ctx = await openTranscriptLink(req, res);
+    if (!ctx) return;
+    const { buildTranscripts } = require("../controllers/transcript.controller");
+    const result = await buildTranscripts(ctx.pool, { ...transcriptLinkOptions(ctx), view: true });
+    if (!result.ok) return transcriptLinkFailure(res, result);
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ filename: result.filename, ...result.view });
+  } catch (err) {
+    console.log("TRANSCRIPT LINK VIEW ERROR:", err);
+    return res.status(500).json({ message: "Could not prepare your transcript. Please try again." });
+  }
+});
+
+// The PDF itself (the Download button).
+router.get("/transcript-link", async (req, res) => {
+  try {
+    const ctx = await openTranscriptLink(req, res);
+    if (!ctx) return;
+    const { link, pool } = ctx;
+    const { buildTranscripts } = require("../controllers/transcript.controller");
+    const { sendPdfBuffer } = require("../utils/reportExport");
+    // the learner's own transcript is registered like any other (verification code + QR code)
+    const issuer = { pool, tenant: req.tenant || (link && link.tenant) || "default", user: { id: null, role: "student" }, get: (h) => req.get(h), protocol: req.protocol };
+    const result = await buildTranscripts(pool, { ...transcriptLinkOptions(ctx), issuer });
+    if (!result.ok) return transcriptLinkFailure(res, result);
+    try {
+      const { logDownload } = require("../utils/downloadAccess");
+      const sr = await pool.request().input("id", Number(link.sid)).query(`SELECT id, name, username, studentClass FROM Students WHERE id = @id`);
+      await logDownload(pool, { student: sr.recordset[0] || { id: Number(link.sid) }, kind: "transcript", method: "transcript-pdf", source: "transcript-link", req });
+    } catch (e) { /* history is best-effort */ }
+    return sendPdfBuffer(res, result.buffer, result.filename);
+  } catch (err) {
+    console.log("TRANSCRIPT LINK ERROR:", err);
+    return res.status(500).json({ message: "Could not prepare your transcript. Please try again." });
+  }
+});
+
+/* =========================================================
+   FINANCE MFA — VERIFY
+   Exchanges the short-lived mfaToken from the login response above
+   (issued only when role === "finance" && Users.mfaEnabled) plus the
+   current 6-digit authenticator code for a real, full access token —
+   otherwise identical in shape to what /login itself returns, so the
+   frontend's existing login-success handling (store token, store
+   user, navigate by role) works unchanged for the MFA path too.
+========================================================= */
+router.post("/finance-mfa/verify", loginGuard, async (req, res) => {
+  try {
+    const { mfaToken, code } = req.body || {};
+    if (!mfaToken || !code) {
+      return res.status(400).json({ message: "mfaToken and code are required" });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(mfaToken, process.env.JWT_SECRET || "doravo_core_secret");
+    } catch {
+      return res.status(401).json({ message: "MFA challenge expired — please log in again" });
+    }
+    if (!decoded?.mfaPending || !decoded?.envFinance || !decoded?.tenant || !FA.isConfigured() || !FA.mfaRequired()) {
+      return res.status(401).json({ message: "Invalid MFA challenge" });
+    }
+    if (!FA.checkMfaCode(code)) {
+      return res.status(401).json({ message: "Incorrect or expired code" });
+    }
+
+    // Same claim shape /login issues for the finance role, so nothing downstream needs to know
+    // this token came via the MFA step.
+    const fu = FA.financeUser(decoded.tenant);
+    const token = signSession({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: fu.tenant, mustChangePassword: false, profileIncomplete: false }); // 1 day (finance)
+    return res.json({ token, user: fu });
+  } catch (err) {
+    console.log("FINANCE MFA VERIFY ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   CHANGE PASSWORD (ALL USERS - Users / Students / Teachers)
+   Works for whichever table the logged-in account came from,
+   identified by req.user.source set by the protect middleware
+   from the JWT issued at login.
+========================================================= */
+router.put("/change-password", protect, async (req, res) => {
+  try {
+    const { oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({
+        message: "Old password and new password are required",
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        message: "New password must be at least 6 characters",
+      });
+    }
+
+    if (req.user.source === "Env") {
+      return res.status(403).json({ message: "This account's password is set by the server configuration and cannot be changed here." });
+    }
+
+    const table = SOURCE_TABLE[req.user.source];
+
+    if (!table) {
+      return res.status(400).json({
+        message: "Unable to determine account type for this user",
+      });
+    }
+
+    // req.pool is already resolved to this account's tenant DB by
+    // server.js's DB middleware (it reads the same `tenant` claim off
+    // this request's JWT), so no separate tenant lookup is needed here.
+    const pool = req.pool;
+
+    const userRes = await pool.request()
+      .input("id", sql.Int, req.user.id)
+      .query(`SELECT * FROM ${table} WHERE id = @id`);
+
+    const account = userRes.recordset[0];
+
+    if (!account || !account.password) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    const isMatch = await bcrypt.compare(oldPassword, account.password);
+
+    if (!isMatch) {
+      return res.status(401).json({ message: "Old password is incorrect" });
+    }
+
+    const hashed = await bcrypt.hash(newPassword, 10);
+
+    await pool.request()
+      .input("id", sql.Int, req.user.id)
+      .input("password", sql.NVarChar, hashed)
+      .query(`UPDATE ${table} SET password = @password, mustChangePassword = 0 WHERE id = @id`);
+
+    /* ================= REISSUE TOKEN =================
+       The old token still carries mustChangePassword: true baked in
+       from login, and `protect` reads that claim straight off the
+       token rather than re-querying the DB every request — so
+       without a fresh token every subsequent call would still get
+       blocked with PASSWORD_CHANGE_REQUIRED. Mint a new one here with
+       the flag cleared (and profileIncomplete carried over for
+       students) so the frontend can swap it in immediately. */
+    const profileIncomplete =
+      req.user.source === "Students" && !account.profileCompleted;
+
+    // The old password was just typed, so this also counts as a fresh confirmation (auth_time = now).
+    const newToken = signSession({
+      id: account.id,
+      username: account.username,
+      role: req.user.role,
+      permissions: req.user.permissions,
+      source: req.user.source,
+      tenant: req.user.tenant,
+      mustChangePassword: false,
+      profileIncomplete,
+      isMaster: !!req.user.isMaster,
+      pwv: pwvOf(hashed), // this phone keeps its sign-in; every other device ends at its next refresh
+    });
+
+    return res.json({
+      message: "Password updated successfully",
+      token: newToken,
+      user: {
+        id: account.id,
+        username: account.username,
+        name: account.name || "",
+        role: req.user.role,
+        permissions: req.user.permissions,
+        source: req.user.source,
+        tenant: req.user.tenant,
+        subject: account.subject || null,
+        photoUrl: account.photoUrl || null,
+        mustChangePassword: false,
+        profileIncomplete,
+      },
+    });
+
+  } catch (err) {
+    console.log("CHANGE PASSWORD ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   KEEP SIGNED IN — sliding 30-day session (students + teachers)
+   The installed app calls this while online (at most a few times a
+   day). It swaps the current token for a fresh 30-day one WITHOUT
+   moving auth_time, so the "confirm it's you" rules keep counting
+   from the last real password / fingerprint entry. The account must
+   still exist. Every other role keeps its 1-day token (403).
+========================================================= */
+router.post("/refresh", protect, async (req, res) => {
+  try {
+    const u = req.user;
+    if (!isLongSessionRole(u.role) || u.examOnly) {
+      return res.status(403).json({ code: "REFRESH_NOT_ALLOWED", message: "This account signs in every day." });
+    }
+    const table = SOURCE_TABLE[u.source];
+    if (!table || !u.id) return res.status(401).json({ message: "Please sign in again." });
+    const r = await req.pool.request().input("id", sql.Int, u.id)
+      .query(`SELECT * FROM ${table} WHERE id = @id`);
+    const account = r.recordset[0];
+    if (!account) return res.status(401).json({ message: "Please sign in again." });
+    // Password changed or reset since this token was issued (lost / shared phone): end the long sign-in here.
+    const pwv = pwvOf(account.password);
+    if (u.pwv && pwv && u.pwv !== pwv) {
+      return res.status(401).json({ code: "PASSWORD_CHANGED", message: "Your password was changed. Sign in again with the new password." });
+    }
+    const mustChangePassword = !!account.mustChangePassword;
+    const profileIncomplete = u.source === "Students" && !account.profileCompleted;
+    const token = signSession({
+      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      tenant: u.tenant, mustChangePassword, profileIncomplete, isMaster: !!u.isMaster, pwv,
+    }, { authTime: u.auth_time });
+    return res.json({ token, authTime: u.auth_time, expiresIn: LONG_TTL_S });
+  } catch (err) {
+    console.log("REFRESH ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   CONFIRM IT'S YOU — password (fingerprint / face: routes/passkey.js)
+   Asked by the app before a critical action, or for any change once
+   the last confirmation is more than 12 hours old. On success the
+   same session is reissued with auth_time = now. Failed attempts are
+   limited like sign-in (10 per account per 10 minutes).
+========================================================= */
+const reauthKey = (u) => `reauth:${u.tenant || "default"}:${u.source}:${u.id}`;
+router.post("/reauth", protect, async (req, res) => {
+  try {
+    const u = req.user;
+    if (u.examOnly) return res.status(403).json({ message: "Not available during an exam session." });
+    const t = Date.now();
+    const key = reauthKey(u);
+    if (recentFails(key, t).length >= LOGIN_MAX_PER_USER) {
+      return res.status(429).json({ message: "Too many wrong attempts. Please wait 10 minutes and try again." });
+    }
+    const password = String(req.body?.password || "");
+    if (!password) return res.status(400).json({ message: "Enter your password." });
+
+    let ok = false;
+    let pwv = u.pwv;
+    if (u.source === "Env") {
+      ok = FA.isFinanceUsername(u.username) && (await FA.checkPassword(u.username, password));
+    } else {
+      const table = SOURCE_TABLE[u.source];
+      if (!table || !u.id) return res.status(400).json({ message: "Unable to determine account type for this user" });
+      const r = await req.pool.request().input("id", sql.Int, u.id).query(`SELECT * FROM ${table} WHERE id = @id`);
+      const account = r.recordset[0];
+      if (!account || !account.password) return res.status(401).json({ message: "Please sign in again." });
+      ok = await bcrypt.compare(password, account.password);
+      pwv = pwvOf(account.password);
+    }
+    if (!ok) {
+      loginFails.set(key, [...recentFails(key, t), t]);
+      return res.status(400).json({ code: "WRONG_PASSWORD", message: "That password is not correct." });
+    }
+    loginFails.delete(key);
+    const token = signSession({
+      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      tenant: u.tenant, mustChangePassword: u.mustChangePassword, profileIncomplete: u.profileIncomplete, isMaster: !!u.isMaster, pwv,
+    });
+    return res.json({ token, authTime: Math.floor(Date.now() / 1000) });
+  } catch (err) {
+    console.log("REAUTH ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   CRITICAL-ACTION CHECK for things the browser does on its own
+   (the official report card PDF is built on the phone). The page
+   calls this first; it answers 401 REAUTH_REQUIRED when the person
+   must confirm, then the page continues. ?action= names the action.
+========================================================= */
+router.post("/recent-auth", protect, (req, res, next) =>
+  requireRecentAuth(String(req.body?.action || "critical").slice(0, 40))(req, res, next),
+(req, res) => res.json({ ok: true }));
+
+/* =========================================================
+   ADMIN: RESET ANY ACCOUNT'S PASSWORD TO THE DEFAULT
+   Body: { id, source } where source is "Users" | "Students" | "Teachers"
+   (this is the same `source` value already used everywhere else,
+   and is exactly what /api/records?type=... returns for each row).
+   Sets mustChangePassword = 1 so the account is forced to pick its
+   own password the next time it logs in.
+========================================================= */
+router.put("/admin/reset-password", protect, requirePage("Password Reset"), async (req, res) => {
+  try {
+    const { id, source } = req.body;
+    const table = SOURCE_TABLE[source];
+
+    if (!table || !id) {
+      return res.status(400).json({
+        message: "id and a valid source (Users, Students, or Teachers) are required",
+      });
+    }
+
+    // req.pool is already resolved to this account's tenant DB by
+    // server.js's DB middleware (it reads the same `tenant` claim off
+    // this request's JWT), so no separate tenant lookup is needed here.
+    const pool = req.pool;
+
+    const check = await pool.request()
+      .input("id", sql.Int, id)
+      .query(`SELECT id, username FROM ${table} WHERE id = @id`);
+
+    const account = check.recordset[0];
+
+    if (!account) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    // Round 8: anyone holding the "Password Reset" page could set the protected master account or the
+    // school administrator to the known default and then sign in as them. Staff accounts are checked first.
+    if (table === "Users") {
+      const staff = (await pool.request().input("id", sql.Int, id)
+        .query(`SELECT role, ISNULL(isMaster, 0) AS isMaster FROM Users WHERE id = @id`)).recordset[0] || {};
+      if (staff.isMaster) {
+        return res.status(403).json({ message: "This account is protected and can't be reset here." });
+      }
+      const targetRole = String(staff.role || "").toLowerCase();
+      const callerRole = String(req.user?.role || "").toLowerCase();
+      const isAdminRole = (r) => r === "admin" || r === "module_admin";
+      if (isAdminRole(targetRole) && !isAdminRole(callerRole)) {
+        return res.status(403).json({ message: "Only a school administrator can reset an administrator's password." });
+      }
+    }
+
+    const hashed = await bcrypt.hash(DEFAULT_RESET_PASSWORD, 10);
+
+    await pool.request()
+      .input("id", sql.Int, id)
+      .input("password", sql.NVarChar, hashed)
+      .query(`UPDATE ${table} SET password = @password, mustChangePassword = 1 WHERE id = @id`);
+
+    // A reset means the account may be compromised: forget its fingerprint/face devices too.
+    try {
+      await pool.request().input("s", sql.NVarChar(20), source).input("a", sql.Int, id)
+        .query("IF EXISTS (SELECT * FROM sysobjects WHERE name='UserPasskeys' AND xtype='U') DELETE FROM UserPasskeys WHERE source=@s AND accountId=@a");
+    } catch (e) { console.error("PASSKEY CLEAR ON RESET ERROR:", e.message); }
+
+    return res.json({
+      message: "Password reset to default",
+      username: account.username,
+      defaultPassword: DEFAULT_RESET_PASSWORD,
+    });
+
+  } catch (err) {
+    console.log("ADMIN RESET PASSWORD ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+module.exports = router;

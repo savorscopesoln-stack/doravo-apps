@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/doravo_loading</item>
+        <item name="android:statusBarColor">@color/doravo_maroon</item>
+        <item name="android:navigationBarColor">@color/doravo_maroon</item>
+        <item name="android:colorPrimary">@color/doravo_maroon</item>
+        <item name="android:colorAccent">@color/doravo_maroon</item>
+        <item name="android:windowSplashScreenBackground">@color/doravo_white</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    </style>
+</resources>

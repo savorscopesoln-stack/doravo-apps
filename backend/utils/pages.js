@@ -1,0 +1,54 @@
+/* =========================================================
+   PAGE KEYS
+   Canonical list of the pages a "sub_admin" account can be
+   granted access to. Kept in one place so registration
+   (granting access) and the route middleware (enforcing it)
+   can never drift apart.
+
+   NOTE: keep these keys in sync with
+   frontend/src/permissions.js — the frontend uses the exact
+   same strings so a page granted here shows up in that
+   account's sidebar and routes.
+========================================================= */
+const PAGE_KEYS = [
+  "Dashboard",
+  "Students",
+  "Teachers",
+  "Marks",
+  // "Assessments" retired (D12): the admin Assessments page was removed in commit 89b4bc8. Teachers keep
+  // their own Assessments screen (role-based, not a page key). Old grants are dropped by sanitizePermissions.
+  "E-Assessments",
+  "Practicum",
+  "Timetable",
+  "Professional Documents",
+  "Registration",
+  "Users",
+  "Password Reset",
+  "Leave-out",
+  "Meals",
+  "AttendanceReport",
+  "Reports",
+  "Graduation",
+  "Notifications",
+  "Student Council",
+  "Gate",
+  "Kitchen",
+  "Profile Change Requests",
+  "Website",
+  "School Settings",
+  "Wallet",
+  "LMS",
+  "Fees",
+  "Invigilator",
+];
+
+/* Keep only valid, de-duplicated page keys from whatever was submitted. */
+const sanitizePermissions = (input) => {
+  if (!Array.isArray(input)) return [];
+  const unique = new Set(
+    input.filter((p) => typeof p === "string" && PAGE_KEYS.includes(p))
+  );
+  return Array.from(unique);
+};
+
+module.exports = { PAGE_KEYS, sanitizePermissions };

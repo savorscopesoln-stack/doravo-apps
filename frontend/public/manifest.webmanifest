@@ -1,0 +1,22 @@
+{
+  "id": "/app",
+  "name": "Doravo Core",
+  "short_name": "Doravo",
+  "description": "Your Doravo school portal on the home screen: timetable, notifications, results, report card, fees, leave and attendance, even with no internet.",
+  "lang": "en-KE",
+  "dir": "ltr",
+  "start_url": "/login?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#8B1E2D",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/assets/favicon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/favicon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,49 @@
+# Doravo Core
+
+> Doravo Core is a cloud-based school management system with online exams built in, made by Doravo in Kenya. It keeps admissions, student and staff records, timed online and secure offline exams, report cards, timetables and course registration, attendance, school fees with M-Pesa, card and bank payments, boarding, a learning management system (LMS) and parent and staff notifications in one branded workspace for each school or college.
+
+Doravo Core has been tried at Asumbi TTC, Eregi TTC and Kwale TTC, and it worked successfully.
+
+## Key facts
+- Product: Doravo Core, by Doravo
+- Category: School management system with online exams (e-assessments) and an LMS
+- Made in: Kenya, for schools, colleges and teacher training colleges
+- Delivery: Web application for any modern browser on a computer, tablet or phone, plus a Doravo Core app for Android phones and for Windows computers (installer or portable); on iPhone, iPad and Mac it is added to the home screen from the browser. Students and teachers keep their own records offline, and approved school-office computers keep working when the internet is down
+- Payments: M-Pesa (STK push and paybill), cards through Pesapal, and bank notifications
+- Portals: Administrator, teacher and student, each showing only what that role may see
+- Plans: Basic, Standard and Premium, or single modules
+- Get a demo: WhatsApp +254 708 903 949 or info@doravocore.co.ke
+- Website: https://www.doravocore.co.ke/
+- Company: Doravo (https://www.doravo.co.ke)
+- Last updated: 2026-12-05
+
+## Pages
+- [Home](https://www.doravocore.co.ke/): overview, modules, security, plans and FAQ
+- [Online exams](https://www.doravocore.co.ke/features/online-exams): Timed e-assessments and main examinations, one device per exam token, shared marking with optional AI suggestions.
+- [Secure offline exams](https://www.doravocore.co.ke/features/offline-exams): Papers downloaded over school Wi-Fi and sat with the internet off, with invigilators, rooms and Safe Exam Browser.
+- [Results & report cards](https://www.doravocore.co.ke/features/report-cards): Report cards on one A4 page, transcripts, 16 ready-made exam reports and results sent to students.
+- [Fees & finance](https://www.doravocore.co.ke/features/school-fees): Fee structures, invoices, M-Pesa, card and bank payments matched to the student, receipts and statements.
+- [Learning (LMS)](https://www.doravocore.co.ke/features/lms): Courses, lessons, assignments, quizzes, gradebook, planner and announcements, with offline use and a guardian view.
+- [Attendance](https://www.doravocore.co.ke/features/attendance): Class registers and QR check-in with a rotating 4-digit passcode, with an optional location check.
+- [Boarding & welfare](https://www.doravocore.co.ke/features/boarding): Leave-out requests, gate passes scanned out and back in, single-use meal codes and kitchen records.
+- [Student elections](https://www.doravocore.co.ke/features/student-elections): Online student council elections: applications, voter conditions, live turnout and results.
+- [Timetabling](https://www.doravocore.co.ke/features/timetabling): A class timetable generated without clashes, a course bulletin where students register for units, and the paper exam timetable.
+- [Practicum](https://www.doravocore.co.ke/features/practicum): Teaching practice and attachment for colleges: placements, assessments and records in one place.
+- [Plans](https://www.doravocore.co.ke/plans): Basic, Standard and Premium compared module by module
+
+## Plans
+- Basic: The records, registers and fees every school needs. 1,000 SMS a month.
+- Standard: Adds exams, learning and campus life. 5,000 SMS a month.
+- Premium: Everything, including offline exams and AI marking. 20,000 SMS a month.
+
+## Apps (version 1.2.0; install steps: https://www.doravocore.co.ke/#download)
+- [Doravo Core for Android](https://github.com/savorscopesoln-stack/doravo-apps/releases/latest/download/Doravo-Core.apk): Android 7.0 or newer, 0.2 MB
+- [Doravo Core for Windows](https://github.com/savorscopesoln-stack/doravo-apps/releases/latest/download/Doravo-Core-Setup.exe): 64-bit Windows 10 or 11, 100 MB
+- [Doravo Core portable](https://github.com/savorscopesoln-stack/doravo-apps/releases/latest/download/Doravo-Core-Portable.exe): 64-bit Windows 10 or 11, 99 MB
+- iPhone, iPad and Mac: open the school's Doravo link and use Install now (no download)
+
+## Contact
+- Demo requests: WhatsApp +254 708 903 949 (preferred) or info@doravocore.co.ke
+
+## Optional
+- [Full text of every page](https://www.doravocore.co.ke/llms-full.txt)

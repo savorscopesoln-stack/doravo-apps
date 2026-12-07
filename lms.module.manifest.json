@@ -1,0 +1,73 @@
+{
+  "key": "lms",
+  "name": "Doravo LMS",
+  "version": "0.1.0",
+  "requires": [
+    "core:students",
+    "core:staff",
+    "core:classes",
+    "core:academic-calendar"
+  ],
+  "optionalIntegrations": [
+    "e_assessment",
+    "marking_ai",
+    "results",
+    "comms",
+    "practicum"
+  ],
+  "featureFlags": {
+    "base": [
+      "lms_core",
+      "lms_assignments",
+      "lms_quizzes",
+      "lms_gradebook"
+    ],
+    "standard": [
+      "lms_discussions",
+      "lms_paths",
+      "lms_competency",
+      "lms_analytics"
+    ],
+    "addons": [
+      "lms_offline",
+      "lms_guardian",
+      "lms_live",
+      "lms_scorm"
+    ]
+  },
+  "entitlement": {
+    "table": "tenant_modules",
+    "gate": "requireModule('lms', <flag>)",
+    "errorCode": "MODULE_NOT_LICENSED",
+    "failMode": "closed"
+  },
+  "permissions": [
+    "lms.course.create",
+    "lms.course.manage",
+    "lms.lesson.edit",
+    "lms.submission.grade",
+    "lms.gradebook.view",
+    "lms.settings.manage",
+    "lms.gradebook.publish"
+  ],
+  "usageMeters": [
+    "storage_mb",
+    "active_learners",
+    "file_count"
+  ],
+  "migrations": [],
+  "routes": {
+    "api": "/api/lms",
+    "ui": [
+      "/lms",
+      "/teacher/lms",
+      "/student/lms"
+    ]
+  },
+  "menu": {
+    "admin": "LMS",
+    "teacher": "My Courses",
+    "student": "My Courses"
+  },
+  "status": "L9.4 built (backend); see NEXT_SESSION_START_HERE.md"
+}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<!-- The thin bar along the top of the Windows app for full page loads after start-up (update 28).
+     main.js shows this strip and calls dvBar(true/false). Page changes inside Doravo use the website's own bar. -->
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+i { display: block; height: 3px; width: 0; background: linear-gradient(90deg, #8B1E2D, #D98A95); box-shadow: 0 0 6px rgba(139,30,45,.45); transition: width .4s ease, opacity .25s ease; }
+html.dark i { background: linear-gradient(90deg, #E8A0A8, #B84C5C); }
+</style></head>
+<body><i></i>
+<script>
+var bar = document.querySelector("i"), w = 0, t = null;
+if (/[?&]theme=dark/.test(location.search)) document.documentElement.className = "dark";
+function creep() { w += (90 - w) * 0.12; bar.style.width = w + "%"; t = setTimeout(creep, 400); }
+window.dvBar = function (on) {
+  clearTimeout(t);
+  if (on) { bar.style.transition = "none"; bar.style.opacity = "1"; w = 0; bar.style.width = "0"; void bar.offsetWidth; bar.style.transition = ""; w = 25; bar.style.width = "25%"; t = setTimeout(creep, 300); }
+  else { bar.style.width = "100%"; t = setTimeout(function () { bar.style.opacity = "0"; }, 220); }
+};
+</script></body></html>

@@ -1,0 +1,121 @@
+const express = require("express");
+const router = express.Router();
+const { protect } = require("../middleware/authMiddleware");
+const { financeOnly } = require("../middleware/financeAuth");
+const { getInstitutionType, setInstitutionType } = require("../controllers/financeInstitutionType.controller");
+const {
+  listInstitutions,
+  getInstitutionWallet,
+  listLedger,
+  listPayments,
+  listIssuances,
+  listAuditLog,
+  verifyPayment,
+  issueCredits,
+  reverseCredits,
+} = require("../controllers/finance.controller");
+const {
+  createInvoice,
+  listInvoices,
+  downloadInvoicePdf,
+  voidInvoice,
+  listReceipts,
+  downloadReceiptPdf,
+  downloadPaymentReceipt,
+} = require("../controllers/financeInvoice.controller");
+const {
+  getAiMarkingOverview,
+  listAiMarkingLedger,
+  listAiMarkingPricing,
+  setAiMarkingPricing,
+  topUpAiMarkingWallet,
+  reverseAiMarkingEntry,
+} = require("../controllers/aiMarkingFinance.controller");
+const { getTrial, setTrial, clearTrial } = require("../controllers/financeTrial.controller");
+const { getModules, setModule, applyPlan, setFeature } = require("../controllers/financeModules.controller");
+const { getPages, setPages } = require("../controllers/financePageAccess.controller");
+const analytics = require("../controllers/aiMarkingAnalytics.controller");
+const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
+
+/* =========================================================================
+   Every route below is protect + financeOnly — financeOnly is a
+   strict role check with NO admin/module_admin bypass (see
+   middleware/financeAuth.js). This is the one router in the app where
+   that distinction actually matters: every other financeOnly-adjacent
+   check elsewhere in the codebase (authorize("admin"), requirePage)
+   deliberately lets admin/module_admin through everything, which is
+   correct for ordinary tenant capabilities but must never apply to
+   credit issuance.
+
+   The finance ACCOUNT itself (username, password, authenticator secret)
+   is defined in the server environment, not in a database — see
+   utils/financeAccount.js. There are no enrollment/reset routes.
+   Institution-data routes below are the ones that actually cross
+   tenant boundaries — see finance.controller.js's header comment.
+========================================================================= */
+
+router.use(protect, financeOnly);
+
+router.get("/institutions", listInstitutions);
+router.get("/institutions/:tenantKey/wallet", getInstitutionWallet);
+router.get("/institutions/:tenantKey/ledger", listLedger);
+router.get("/institutions/:tenantKey/payments", listPayments);
+router.get("/institutions/:tenantKey/issuances", listIssuances);
+router.get("/institutions/:tenantKey/audit-log", listAuditLog);
+
+router.get("/institutions/:tenantKey/invoices", listInvoices);
+router.get("/institutions/:tenantKey/invoices/:invoiceId/pdf", downloadInvoicePdf);
+router.get("/institutions/:tenantKey/receipts", listReceipts);
+router.get("/institutions/:tenantKey/receipts/:receiptId/pdf", downloadReceiptPdf);
+router.get("/institutions/:tenantKey/payments/:paymentId/receipt", downloadPaymentReceipt);
+
+router.post("/institutions/:tenantKey/invoices", createInvoice);
+router.post("/institutions/:tenantKey/invoices/:invoiceId/void", voidInvoice);
+router.post("/institutions/:tenantKey/payments/verify", verifyPayment);
+router.post("/institutions/:tenantKey/credits/issue", issueCredits);
+router.post("/institutions/:tenantKey/credits/reverse", reverseCredits);
+
+/* AI-assisted marking wallet & pricing — a SEPARATE credit system from the
+   exam credits above (see controllers/aiMarkingFinance.controller.js). Same
+   protect + financeOnly gate as everything in this router. */
+router.get("/institutions/:tenantKey/ai-marking", getAiMarkingOverview);
+router.get("/institutions/:tenantKey/ai-marking/ledger", listAiMarkingLedger);
+// Phase 10 — AI marking analytics incl. provider cost and margin (finance only; read-only).
+// Fixed path "/ai-marking/analytics" cannot collide with the ":tenantKey" routes.
+router.get("/ai-marking/analytics", aiFinanceLimit, analytics.financePlatform);
+router.get("/institutions/:tenantKey/ai-marking/analytics", aiFinanceLimit, analytics.financeInstitution);
+router.get("/institutions/:tenantKey/ai-marking/pricing", listAiMarkingPricing);
+router.post("/institutions/:tenantKey/ai-marking/pricing", setAiMarkingPricing);
+router.post("/institutions/:tenantKey/ai-marking/topup", topUpAiMarkingWallet);
+router.post("/institutions/:tenantKey/ai-marking/ledger/:ledgerId/reverse", reverseAiMarkingEntry);
+
+/* Trial period — shows as a live countdown on the institution's own side. */
+router.get("/institutions/:tenantKey/trial", getTrial);
+router.post("/institutions/:tenantKey/trial", setTrial);
+router.delete("/institutions/:tenantKey/trial", clearTrial);
+
+/* Separately licensed modules (LMS ...) — see utils/tenantModules.js. */
+router.get("/institutions/:tenantKey/modules", getModules);
+router.put("/institutions/:tenantKey/modules/:moduleKey", setModule);
+router.put("/institutions/:tenantKey/modules/:moduleKey/features/:featureKey", setFeature); // update 13: one feature of a module
+router.put("/institutions/:tenantKey/plan", applyPlan); // M10: Basic / Standard / Premium
+
+/* Institution type (TTC, Junior School, Senior School, TVET, TTI): report wording, layout, grading presets
+   and rubric templates for that kind of institution — utils/institutionProfiles.js. */
+router.get("/institutions/:tenantKey/institution-type", getInstitutionType);
+router.put("/institutions/:tenantKey/institution-type", setInstitutionType);
+
+/* Which pages each portal (admin / student / teacher) shows this institution (Finance switches them on/off) — utils/tenantPageAccess.js. */
+router.get("/institutions/:tenantKey/pages", getPages);
+router.put("/institutions/:tenantKey/pages", setPages);
+
+/* Invoice & receipt details (issuer profile: logo, company, KRA PIN, M-Pesa,
+   bank, signature, wording) — platform-wide, no :tenantKey. Edited from the
+   Finance dashboard's "Invoice & receipt details" page and printed on every
+   invoice / receipt PDF. protect + financeOnly already apply through the
+   router.use() above, so no extra guards are passed here.
+   See routes/financeIssuer.routes.js. */
+require("./financeIssuer.routes")(router);
+
+
+module.exports = router;

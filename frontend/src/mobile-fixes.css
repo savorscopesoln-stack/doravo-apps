@@ -1,0 +1,271 @@
+/* ============================================================
+   GLOBAL MOBILE RESPONSIVENESS SAFETY NET
+   ------------------------------------------------------------
+   This app is built almost entirely with inline React `style={}`
+   objects rather than CSS classes. Inline styles can't respond
+   to @media queries on their own, so a handful of pages that
+   never got a matching CSS override still break (overflow
+   horizontally, squeeze into unreadable slivers, force iOS to
+   zoom in on inputs, etc.) on small screens.
+
+   This file is imported once, globally (see main.jsx), and uses
+   attribute-selector + !important overrides so it can reach
+   into inline styles and guarantee every page stays usable on a
+   phone, without having to rewrite every page's style objects.
+   It intentionally only kicks in at phone/small-tablet widths,
+   so desktop/tablet layouts are untouched.
+============================================================ */
+
+/* ---- universal box model + no accidental horizontal scroll ---- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* NOTE: `overflow-x: hidden` on html/body/#root silently turns them into
+   scroll containers, which breaks `position: sticky` (the phone header with
+   the menu button scrolled away). `clip` stops sideways scroll WITHOUT
+   creating a scroll container; `hidden` is only the fallback for very old
+   browsers. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 100%;
+}
+
+@supports (overflow: clip) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
+
+/* ---- media never overflows its container ---- */
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---- stop iOS Safari from auto-zooming the page when a form
+   field is focused (it does this for any input with a computed
+   font-size under 16px) ---- */
+@media (max-width: 900px) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* ---- collapse any inline CSS-grid layout to a single column on
+   phones, so multi-column dashboards/stat rows/forms never
+   overflow or squeeze into unreadable slivers. Targets the
+   `style="grid-template-columns: ..."` attribute React renders
+   for every grid in the app, since @media can't otherwise reach
+   an inline style. ---- */
+@media (max-width: 640px) {
+  [style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Two-column layouts just above phone width (tablets/small
+   landscape phones) get a little more room before collapsing
+   fully — anything wider than 2 columns already dropped above. */
+@media (max-width: 480px) {
+  [style*="grid-template-columns"] {
+    column-gap: 8px !important;
+  }
+}
+
+/* ---- fallback horizontal scroll for any <table> that isn't
+   already wrapped in its own scroll container. Harmless when a
+   wrapper already exists (it just becomes a no-op nested
+   scroller), but rescues the few pages that render a bare
+   <table> straight into the page. ---- */
+@media (max-width: 700px) {
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table thead,
+  table tbody {
+    display: table;
+    width: 100%;
+  }
+}
+
+/* ---- let flex rows (toolbars, filter bars, button groups) wrap
+   onto multiple lines on phones instead of forcing the page to
+   scroll sideways or squeezing every item down to nothing. Skips
+   any flex container that already declares its own overflow-x
+   (those are deliberate horizontal scrollers — e.g. a chip/tab
+   strip — and should keep scrolling, not wrap). ---- */
+@media (max-width: 640px) {
+  [style*="display: flex"]:not([style*="overflow-x"]):not([style*="overflowX"]):not([style*="flex-direction: column"]):not([style*="flex-direction:column"]),
+  [style*="display:flex"]:not([style*="overflow-x"]):not([style*="overflowX"]):not([style*="flex-direction: column"]):not([style*="flex-direction:column"]) {
+    flex-wrap: wrap !important;
+  }
+}
+
+/* ---- generic overflow guard for anything given a large fixed
+   pixel width inline (old-style two-pane editors, wide modals,
+   etc.) — lets it shrink to fit a phone screen instead of
+   pushing the page into horizontal scroll. ---- */
+@media (max-width: 640px) {
+  [style*="width: 380px"],
+  [style*="width:380px"],
+  [style*="width: 420px"],
+  [style*="width:420px"],
+  [style*="width: 480px"],
+  [style*="width:480px"] {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
+
+
+/* ============================================================
+   PORTAL LAYOUTS (admin / student / teacher) ON PHONES
+   ------------------------------------------------------------
+   Shared by Dashboard.jsx, StudentLayout.jsx and TeacherLayout.jsx.
+   Below 900px the sidebar becomes a slide-in drawer opened by the
+   hamburger button. These rules make that drawer + header reliable:
+     • the drawer never wraps its menu into hidden extra columns
+     • the drawer fits the REAL visible screen height (100dvh) so the
+       bottom of the menu / Log out isn't hidden behind the browser bar
+     • the page itself scrolls (not an inner box), so the sticky header
+       with the menu button stays on screen
+============================================================ */
+@media (max-width: 900px) {
+  .dash-sidebar {
+    flex-wrap: nowrap !important;
+    width: min(280px, 86vw) !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .dash-sidebar nav {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* let the page scroll, not <main> — keeps sticky headers working */
+  .dash-main {
+    overflow: visible !important;
+    overflow-y: visible !important;
+    width: 100%;
+  }
+
+  /* menu button must always be tappable (44px target) */
+  .dash-mobile-toggle {
+    min-width: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* sticky header with the hamburger — now also on the admin portal */
+  .dash-page-header {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+  }
+
+  /* wide data tables scroll sideways inside themselves, never the page */
+  .dash-main table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+/* ============================================================
+   PHONE FIXES (round 2)
+============================================================ */
+@media (max-width: 900px) {
+  /* The sidebar sets `zIndex: 10` INLINE, which beats the stylesheet's
+     `z-index: 60`. The gray backdrop (55) then sat ON TOP of the open menu —
+     the menu looked gray and no tap reached it. `!important` is the only way
+     for a stylesheet to beat an inline style. */
+  .dash-sidebar { z-index: 1000 !important; }
+  .dash-backdrop.open { z-index: 900 !important; }
+  .dash-page-header { z-index: 450 !important; }
+
+  /* Headings / big numbers were sized for a desktop. Scale them for a phone
+     (inline pixel sizes need attribute selectors + !important to override). */
+  .dash-main h1 { font-size: 21px !important; line-height: 1.25 !important; }
+  .dash-main h2 { font-size: 17px !important; }
+  .dash-main h3 { font-size: 15px !important; }
+  .dash-main [style*="font-size: 32px"], .dash-main [style*="font-size:32px"],
+  .dash-main [style*="font-size: 30px"], .dash-main [style*="font-size:30px"],
+  .dash-main [style*="font-size: 28px"], .dash-main [style*="font-size:28px"] { font-size: 22px !important; }
+  .dash-main [style*="font-size: 26px"], .dash-main [style*="font-size:26px"],
+  .dash-main [style*="font-size: 24px"], .dash-main [style*="font-size:24px"] { font-size: 20px !important; }
+  .dash-main [style*="font-size: 22px"], .dash-main [style*="font-size:22px"],
+  .dash-main [style*="font-size: 20px"], .dash-main [style*="font-size:20px"] { font-size: 17px !important; }
+  .dash-main [style*="font-size: 18px"], .dash-main [style*="font-size:18px"] { font-size: 15px !important; }
+
+  /* the user name / role card in the page header */
+  .dash-page-header .dash-profile-card { max-width: 100%; min-width: 0; }
+  .dash-page-header [style*="font-size: 20px"], .dash-page-header [style*="font-size:20px"] { font-size: 15px !important; }
+}
+
+@media (max-width: 480px) {
+  .dash-main { padding-left: 12px !important; padding-right: 12px !important; }
+  .dash-page-header { margin-left: -12px !important; margin-right: -12px !important; padding-left: 12px !important; padding-right: 12px !important; }
+}
+
+/* ---- music paper -------------------------------------------------------
+   (These rules used to live only in index.css, which is never imported, so
+   the marker's overlay rendered as a second image BELOW the student's sheet.)
+   A student's drawing sheet is always a white "paper"; when the marker has
+   annotated it, the sheet and the transparent red-pen overlay are stacked
+   on top of each other, exactly the same size. */
+img[data-music-sheet] {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px 0;
+  background: #fff;
+  border: 1px solid var(--border, #e2e5ea);
+  border-radius: 8px;
+}
+.music-sheet-stack {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 10px 0;
+  line-height: 0;
+}
+.music-sheet-stack > img[data-music-sheet] { margin: 0; }
+.music-sheet-stack > img.music-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}

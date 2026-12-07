@@ -1,0 +1,85 @@
+{
+  "name": "doravo-core",
+  "productName": "Doravo Core",
+  "version": "1.2.0",
+  "description": "Doravo Core school management system for Windows",
+  "author": "Doravo <info@doravocore.co.ke>",
+  "homepage": "https://www.doravocore.co.ke",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable --x64 --publish never",
+    "test": "node test/update-core.test.js"
+  },
+  "build": {
+    "appId": "ke.co.doravocore.app",
+    "productName": "Doravo Core",
+    "copyright": "© 2026 Doravo",
+    "directories": {
+      "output": "out",
+      "buildResources": "buildres"
+    },
+    "files": [
+      "app/**/*",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "normal",
+    "afterPack": "./buildres/afterPack.js",
+    "win": {
+      "icon": "buildres/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Doravo Core",
+      "uninstallDisplayName": "Doravo Core",
+      "installerIcon": "buildres/icon.ico",
+      "uninstallerIcon": "buildres/icon.ico",
+      "installerHeaderIcon": "buildres/icon.ico",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Doravo-Core-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Doravo-Core-${version}-portable.exe"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://www.doravocore.co.ke/app-updates/windows"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "resedit": "^3.1.1"
+  }
+}

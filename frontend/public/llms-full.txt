@@ -1,0 +1,571 @@
+# Doravo Core: full site content
+Source: https://www.doravocore.co.ke/  Last updated: 2026-12-05
+
+## What is Doravo Core?
+Doravo Core is a cloud-based school management system with online exams built in, made by Doravo in Kenya. It keeps admissions, student and staff records, timed online and secure offline exams, report cards, timetables and course registration, attendance, school fees with M-Pesa, card and bank payments, boarding, a learning management system (LMS) and parent and staff notifications in one branded workspace for each school or college.
+
+Doravo Core has been tried at Asumbi TTC, Eregi TTC and Kwale TTC, and it worked successfully.
+
+## Frequently asked questions
+### What is Doravo Core?
+Doravo Core is a cloud-based school management system with online exams built in, made by Doravo in Kenya. It keeps admissions, student and staff records, timed online and secure offline exams, report cards, timetables and course registration, attendance, school fees with M-Pesa, card and bank payments, boarding, a learning management system (LMS) and parent and staff notifications in one branded workspace for each school or college.
+
+### What is a school management system?
+A school management system is software that keeps a school's student records, staff, timetables, attendance, exams, fees and communication in one place instead of separate spreadsheets and paper files. Doravo Core is a school management system with online exams and an LMS built in.
+
+### Which schools is Doravo Core for?
+Doravo Core is built for Kenyan teacher training colleges, primary, junior and senior schools, TVET colleges and technical training institutes, and for international schools teaching Cambridge, Pearson Edexcel, IB or American curricula. Each institution is set to its type, so report cards, grading and rubrics follow its curriculum, with practicum, boarding and M-Pesa fee payments included.
+
+### Does Doravo Core support CBC and CBE?
+Yes. Primary, junior and senior schools get CBE report cards with the performance levels EE, ME, AE and BE (or the KNEC levels EE1 to BE2 and their points), no class positions, and a block for the seven core competencies and eight national values that the class teacher rates each term. EE, ME, AE and BE rubric templates cover projects, oral work and community service learning.
+
+### Does Doravo Core support TVET CBET assessment?
+Yes. TVET trainers enter formative and summative marks for theory and practice in each unit of competency. Doravo Core weighs formative work at 60% and summative at 40%, applies the theory to practical share for the unit, and marks a trainee Competent only when theory, practical and the overall mark all reach the pass marks. Ratings run from Attained Mastery to Not Yet Competent.
+
+### Does Doravo Core work for international schools?
+Yes. Cambridge schools get IGCSE grades A* to G and A Level grades A* to E, Pearson Edexcel schools get the 9 to 1 scale, IB schools get grades 1 to 7, and American schools get letter grades with a GPA. Report cards use the right wording for the curriculum and show no class positions unless the school turns them on.
+
+### Can I print a progress report across all exams?
+Yes. The progress report shows every examination a learner has done in date order, with the average, result and change from the exam before, and every subject across the exams with its trend, best and mean mark. It prints one page per learner as a PDF or as an Excel workbook for a whole class.
+
+### Has Doravo Core been used in real schools?
+Doravo Core has been tried at Asumbi TTC, Eregi TTC and Kwale TTC, and it worked successfully. Ask us for a conversation with them during your demo.
+
+### Does Doravo Core work on phones?
+Yes. Doravo Core runs in any modern browser on a phone, tablet or computer, and there is a Doravo Core app for Android phones and Windows computers. Students and teachers can also add it to the home screen from the browser, where it opens like an app and works without internet.
+
+### How do staff and students learn to use Doravo Core?
+Doravo Core shows them. Press Guides at the top of any page and pick a task, such as admitting a student, entering marks, sending an SMS to parents or asking for leave. Show me plays it on the real screens: a pointer moves to each button and field and examples are typed in. Guide me points at each step and waits while the person does it. Guides never save anything for you, and each school also gets the full printed user manual.
+
+### Can students and teachers install Doravo Core as an app?
+Yes. Android phones and Windows computers can download the Doravo Core app from the Download the apps section of doravocore.co.ke. On any phone or computer you can also open the school's Doravo link and tap Install now on the line at the top of the page; on an iPhone or iPad Safari then asks for two taps, Share and Add to Home Screen. Both kinds of app show the same Doravo and update themselves.
+
+### How do I install the Doravo Core app on Android?
+Open doravocore.co.ke on the phone, go to Download the apps and tap Download for Android. Open Doravo-Core.apk from the notification, allow installs from this source if the phone asks, then tap Install and Open. It needs Android 7.0 or newer and is about 0.2 MB.
+
+### Do the Doravo Core apps update themselves?
+Yes. New Doravo features appear in the apps at once, because the apps show the live Doravo site. When the app itself gets a new version, it downloads in the background while you use the app and installs when you close it (on Android: when you leave the app). On Android the phone asks once to allow Doravo to install updates. Apps from before version 1.2.0 show a line asking you to install the new version once.
+
+### How do I install Doravo Core on a Windows computer?
+Go to Download the apps on doravocore.co.ke and click Download the installer. Open the Doravo-Core-Setup file; if Windows shows Windows protected your PC, click More info, then Run anyway. Choose Only for me and Install. For a computer where you cannot install programs, download the portable version and double-click it. Both need 64-bit Windows 10 or 11. Both versions update themselves when Doravo is closed.
+
+### What works without internet in the Doravo app?
+The timetable, notifications, released results and report card, fee balance and statement, leave status and attendance history open with no internet, showing when they were last updated. Payments, changes and exams need the internet. Everything refreshes automatically when the phone reconnects.
+
+### Can the school office keep working when the internet is down?
+Yes. The admin approves the office computers that should work offline, and each one keeps a copy of what the person signed in on it may see: students, classes, attendance, marks and exams, report cards, timetables, fees, boarding, leave and notifications. With no internet, staff keep working and their changes wait on that computer, then go out by themselves when the internet is back. If someone changed the same register or mark sheet online in the meantime, nothing is overwritten: the admin chooses which version to keep. M-Pesa and card payments, a first sign-in and sitting exams still need the internet.
+
+### How long do students and teachers stay signed in?
+Thirty days on their own phone, and every use online starts the 30 days again. Paying fees, voting, changing contact details, saving marks, downloading an official report and starting an exam ask for the password, fingerprint or face again, as does anything done more than 12 hours after the password was last entered.
+
+### Who makes Doravo Core?
+Doravo Core is built and operated by Doravo, a Kenyan company whose mission is Moving Education Forward.
+
+### Can Doravo Core run online exams?
+Yes. Teachers create and schedule timed e-assessments and main examinations, students sit them on one device per exam token, and markers receive camera and screen evidence. Marking is shared across teachers and results go straight to each student's record.
+
+### Can students sit exams without internet?
+Yes, with the Secure Offline Exams add-on. Papers are downloaded over the school Wi-Fi, sat with the internet off on encrypted local storage under an invigilator, and synced after the last paper. Safe Exam Browser settings are managed from the admin portal.
+
+### Can the school lock phones to the exam page during exams?
+Yes. Exam mode lets the admin switch every student phone and signed-out computer to the Take exam page only, either straight away or for periods scheduled ahead. Each device saves the schedule while online, so it locks on time even with no internet. Teachers and office staff who sign in with their password keep the normal app.
+
+### Does Doravo Core mark exams automatically?
+Multiple-choice questions are marked automatically. Written answers are shared out to teachers, and the optional AI marking add-on suggests marks that the teacher accepts or changes.
+
+### Does Doravo Core produce report cards?
+Yes. Report cards are generated from the marks and fit on one A4 page, with transcripts and 16 ready-made exam reports such as class rankings, subject analysis and grade distribution. Results links can be sent to students by SMS.
+
+### Does Doravo Core accept M-Pesa?
+Yes. Students can pay by M-Pesa STK push from their portal or through the school's paybill using the admission number as the account. Card payments go through Pesapal, and Equity, KCB and Co-op Bank payment notifications are supported. Each payment is matched to the student and a receipt is issued once it is confirmed.
+
+### Can unpaid fees stop a student from registering for courses?
+Yes, if the school chooses. Under Fees, Locks and notices, the bursar can pause course registration for students with overdue fees, or set a share of fees, for example 50%, that opens registration once it is paid. The student sees how much more to pay, dropping a course is never blocked, and a payment reopens registration automatically.
+
+### How does Doravo Core handle school fees?
+Fees are tracked against your school's own fee structures and terms. Fee structures can be shared as a link or PDF by SMS, WhatsApp or email, and each student has invoices, receipts and a statement.
+
+### How does Doravo Core take attendance?
+Teachers keep class registers, and students can check in by scanning a QR code that comes with a rotating 4-digit passcode. A location check can be switched on or off by the school.
+
+### Can Doravo Core generate a school timetable?
+Yes. The Timetabling module takes your week, classes, rooms, teachers and lessons, including double lessons and teachers' days off, and places every lesson without a teacher, class or room being booked twice. You can move or lock lessons by hand and then publish, so each teacher and student sees their own timetable.
+
+### Can students register for courses online?
+Yes. Colleges and TVETs publish a course bulletin each semester; students pick units online, see clashes and full classes before they register, and get a personal timetable. The registrar sees every registration and can export the lists.
+
+### Can Doravo Core make the exam timetable?
+Yes. Doravo Core schedules the papers so that no student sits two at once, spreads each student's papers across the days, and allocates rooms and invigilators. Students see their own exam timetable.
+
+### Does Doravo Core support boarding schools?
+Yes. It handles leave-out requests and approvals, gate passes scanned out and back in, single-use meal codes and kitchen records, so movement and meals are recorded alongside academic data.
+
+### Does Doravo Core have an LMS?
+Yes. The Learning module has courses, lessons, assignments, quizzes, a gradebook, a planner and announcements. Higher tiers add discussions, learning paths, competency tracking, analytics, offline use and a read-only guardian view.
+
+### Can students vote in school elections online?
+Yes. The Voting module runs student council elections: candidate applications, voter conditions, live turnout and results.
+
+### Can parents follow their child's progress?
+Parents can receive fee structures, results links and notices by SMS, WhatsApp or email, and with the LMS guardian view they get a private read-only link to follow a student's learning.
+
+### How much does Doravo Core cost?
+Doravo Core comes in three plans, Basic, Standard and Premium, and modules can also be added one at a time. Prices depend on the school, so message Doravo on WhatsApp for a quote.
+
+### How secure is Doravo Core?
+Access is role-based, passkey sign-in (fingerprint or face) is supported, office accounts sign out after 30 idle minutes, students and teachers confirm with their password, fingerprint or face before paying, voting, saving marks or downloading official reports, each school has its own workspace, and an exam token works on one device only. We do not claim certifications we have not earned; ask about hosting and data handling in your demo.
+
+### Can we switch off parts of a module we do not use?
+Yes. Besides whole modules, every page inside a module can be switched off for your school. If a page that others rely on is switched off, for example the class register that feeds attendance reports, Doravo shows which pages will stop working before the change is saved.
+
+### Can we bring our existing records?
+Yes. Student and staff records can be bulk imported from spreadsheets, so you do not retype them.
+
+### Can each school keep its own branding?
+Yes. Your logo, colours and report cards appear across your login screen, portals and printed documents. School groups get a dedicated workspace per campus.
+
+### How do I request a demo?
+Message Doravo on WhatsApp at +254 708 903 949 or email info@doravocore.co.ke. We will arrange a walkthrough for your school.
+
+---
+
+## Online exams for schools, from setting to results.
+URL: https://www.doravocore.co.ke/features/online-exams
+
+Doravo Core lets teachers set timed e-assessments and main examinations, students sit them on one device each, and marking is shared out with live progress, so results reach the report card without retyping.
+
+### How do online exams work in Doravo Core?
+In Doravo Core, a teacher builds the paper and schedules it, each student opens it with an exam token that locks to one device, answers save as they work, and the paper closes when time runs out. Multiple-choice questions are marked automatically; written answers are shared out to teachers on a marking board, with optional AI suggestions the teacher accepts or changes.
+
+- Module: Examinations
+- Question types: Multiple choice (auto-marked) and written answers
+- Who uses it: Teachers, examinations officers, students
+- Plan: Standard and Premium (AI marking: Premium)
+
+### What you get
+- Timed papers: Each paper has a start time and duration; answers save as students work, so a dropped connection does not lose work.
+- One device per token: An exam token binds to the first device that opens it, so a second phone or laptop cannot sit the same paper.
+- Evidence for markers: Camera photos taken during the exam, and screen captures where the student shares their screen, are kept for markers.
+- Shared marking board: Written answers are allocated across teachers, with live progress per marker and per paper.
+- AI-assisted marking: Optional suggestions for written answers. The teacher always decides the final mark.
+- Main examinations: End-of-term exams with a timetable, candidate schedules, combined results and 16 ready-made reports.
+
+### How it works
+1. Set the paper: Teachers write questions in their portal and schedule the paper for one or more classes.
+2. Students sit it: Students sign in, open the paper with their token and answer against the clock.
+3. Mark together: Multiple-choice is marked at once; written answers go to the marking board for teachers to share.
+4. Publish results: Marks go to each student's record, the exam reports and the report card.
+
+### Can Doravo Core stop students sharing an exam login?
+Yes. Each exam token locks to the first device that opens it, so the same paper cannot be opened on a second device.
+
+### Does Doravo Core mark exams automatically?
+Multiple-choice questions are marked automatically. Written answers are marked by teachers on a shared marking board, with optional AI suggestions on the Premium plan.
+
+### What happens if the internet drops during an online exam?
+Answers are saved as the student works, so they are not lost. For rooms without reliable internet, the Secure Offline Exams add-on lets papers be sat with the internet off.
+
+### Can we run end-of-term main examinations?
+Yes. Main examinations have a timetable, candidate schedules, combined results across papers and 16 ready-made reports, from class rankings to grade distribution.
+
+---
+
+## Exams that keep going when the internet does not.
+URL: https://www.doravocore.co.ke/features/offline-exams
+
+With Secure Offline Exams, papers are downloaded over the school Wi-Fi, sat with the internet switched off in a supervised room, and synced to Doravo Core after the last paper. It looks and works like the online exam page.
+
+### How can students sit an exam without internet?
+Students sit offline exams in Doravo Core by downloading the paper over the school Wi-Fi before the exam, switching the internet off, and typing the exam password only once the room is offline. Answers are stored in encrypted local storage on the device, the invigilator approves the start, and everything syncs back after the last paper.
+
+- Module: Examinations, Secure Offline Exams add-on
+- Works with: Single exams and main examination papers
+- Supervision: Invigilators assigned to rooms and students
+- Plan: Premium
+
+### What you get
+- Download over school Wi-Fi: Papers come down to the devices before the exam, so the room does not need internet while students write.
+- Password only once offline: The exam password is typed after the download with the internet off, and it only works inside the exam window.
+- Encrypted on the device: Answers are kept in encrypted local storage until they are synced to the school's workspace.
+- Invigilators and rooms: The admin assigns students to an invigilator and a room; each invigilator sees only their own students.
+- Safe Exam Browser: Safe Exam Browser settings such as the quit password and allowed sites are managed from the admin portal.
+- Devices that go online are flagged: The exam room network flags any device that reaches the internet during the paper.
+
+### How it works
+1. Assign rooms: The examinations officer assigns students to invigilators and rooms.
+2. Download papers: Students download their papers over the school Wi-Fi before the exam.
+3. Sit offline: The internet is switched off, the invigilator approves the start and students type the exam password.
+4. Sync results: After the last paper the answers sync, and the screen stays until everything is uploaded.
+
+### Do offline exams replace online exams in Doravo Core?
+No. Offline exams are optional. Online exams keep working as they are, and the school chooses offline mode for the papers where it is needed.
+
+### Is Safe Exam Browser supported?
+Yes. Safe Exam Browser settings, including the quit password, clock, reload button and allowed sites, are set from the e-assessment admin pages.
+
+### What stops a student from going online during an offline exam?
+The exam password only works inside the exam window, the invigilator must approve the start, and the exam room network flags any device that reaches the internet.
+
+### When do offline answers reach the teachers?
+Answers sync to the school's workspace after the last paper, and marking then continues as it does for online exams.
+
+---
+
+## Report cards that build themselves from the marks.
+URL: https://www.doravocore.co.ke/features/report-cards
+
+Doravo Core turns marks into one-page A4 report cards, transcripts and ready-made exam reports, using your school's grading system, so the end of term is no longer a week of typing.
+
+### How does Doravo Core produce report cards?
+Doravo Core produces report cards directly from the marks entered or earned in exams: it applies the school's grading bands and remarks and lays each student's report out on a single A4 page ready to print or download. Students see the same report in their portal, and results links can be sent by SMS or WhatsApp.
+
+- Module: Core and Examinations
+- Output: A4 report cards, transcripts, PDF and spreadsheet reports
+- Grading: KNEC-style by default, fully editable
+- Plan: All plans (exam reports: Standard and Premium)
+
+### What you get
+- One A4 page: Every report card fits on a single A4 page, with the school's logo and colours.
+- Your grading system: Distinction, Credit and Pass bands out of the box; change the bands, pass mark and remarks to match your school.
+- 16 exam reports: Summary, subject analysis, class ranking, grade distribution, question and topic analysis, missing marks and more.
+- Transcripts: Transcripts use the same grading as the student portal, so a printed copy never disagrees with the screen.
+- Results by SMS or WhatsApp: Send each student a private link to their results instead of printing slips.
+- Export anything: Tables in the admin portal can be downloaded as a PDF or spreadsheet.
+
+### How it works
+1. Enter or collect marks: Teachers enter marks, or they arrive from online and offline exams.
+2. Check progress: The missing-marks and marking-progress reports show what is still outstanding.
+3. Generate: Report cards, transcripts and exam reports are produced from the marks.
+4. Share: Print, download, or send results links to students by SMS or WhatsApp.
+
+### Which exam reports does Doravo Core include?
+Sixteen: summary, subject analysis, class ranking, overall performance, subject results, student result, class results, grade distribution, question analysis, topic analysis, marking progress, timetable, candidate schedule, missing marks, class gender analysis and exam comparison.
+
+### Can we use our own grading system?
+Yes. Doravo Core starts with KNEC-style bands (Distinction, Credit, Pass) and the school can change the bands, pass mark, labels and remarks.
+
+### Can students see their report cards online?
+Yes. Students see their marks, results summary and report card in the student portal.
+
+### Can results be sent to students?
+Yes. Results links can be sent by SMS or WhatsApp, so each student opens their own results privately.
+
+---
+
+## School fees, collected and matched without the receipt book.
+URL: https://www.doravocore.co.ke/features/school-fees
+
+Doravo Core keeps fee structures, invoices, payments and balances in one place. Students pay by M-Pesa, card or bank, each payment is matched to the right student, and a receipt is issued once it is confirmed.
+
+### How does Doravo Core manage school fees?
+Doravo Core manages school fees by billing each student from the school's own fee structures, then matching every payment that arrives, by M-Pesa STK push, paybill with the admission number as the account, card through Pesapal or a bank notification, to that student's balance. Receipts are issued once a payment is confirmed, and every student has invoices and a statement.
+
+- Module: Fees & Finance
+- M-Pesa: STK push and paybill (C2B) on the school's own paybill or till
+- Banks: Equity (Jenga), KCB (Buni), Co-op Bank and others
+- Plan: All plans
+
+### What you get
+- M-Pesa STK push: Students enter their number in the portal, approve the PIN prompt, and the payment is confirmed by Safaricom.
+- Paybill with admission number: Payments made from the M-Pesa menu are matched using the admission number as the account.
+- Cards and banks: Visa and Mastercard through Pesapal, plus payment notifications from Equity, KCB and Co-op Bank.
+- Fee structures you can share: Publish a fee structure per class and term, and send it as a link or PDF by SMS, WhatsApp or email.
+- Invoices, receipts, balances: Downloadable invoices, receipts issued after confirmation, a statement for every student, and billed, collected and outstanding totals by channel.
+- Fee locks: Pause chosen features for overdue fees, or open course registration once a set share of fees is paid.
+
+### How it works
+1. Set fee structures: Create the fee structure for each class and term and share it with families.
+2. Students pay: By M-Pesa STK push or paybill, card, or bank, from wherever they are.
+3. Payments are matched: Each confirmed payment is matched to the student and their balance updates.
+4. Receipts and reports: Receipts are issued, statements stay current and finance sees collections by channel.
+
+### Does Doravo Core accept M-Pesa for school fees?
+Yes. It supports M-Pesa STK push from the student portal and paybill payments with the admission number as the account, on the school's own paybill or till.
+
+### Which banks work with Doravo Core?
+Doravo Core receives payment notifications from Equity Bank (Jenga), KCB (Buni) and Co-op Bank, and can be set up for any other bank that sends notifications.
+
+### Are receipts issued automatically?
+A receipt is issued once a payment is confirmed by M-Pesa, the card processor or the bank, and the student's statement updates.
+
+### Can parents see the fee structure before paying?
+Yes. Each fee structure has a shareable link and PDF that can be sent by SMS, WhatsApp or email.
+
+### Can unpaid fees pause features for a student?
+Yes, if the school switches it on. Chosen features such as results, exams or course registration pause while fees are overdue, course registration can open at a set share of fees paid, and a payment reopens them automatically.
+
+---
+
+## A learning platform that already knows your classes.
+URL: https://www.doravocore.co.ke/features/lms
+
+The Doravo Core LMS puts courses, lessons, assignments, quizzes and a gradebook next to your student records, so teachers do not rebuild class lists in a separate tool.
+
+### What does the Doravo Core LMS include?
+The Doravo Core LMS includes courses with lessons, assignments, quizzes, a gradebook, a student planner and announcements. Higher tiers add discussions and peer review, learning paths, competency tracking, analytics, offline use for students with patchy internet, certificates with a public verification check, and a read-only guardian view.
+
+- Module: Learning (LMS)
+- Base tier: Courses, assignments, quizzes, gradebook
+- Standard tier: Discussions, learning paths, competency, analytics
+- Plan: Standard (base) and Premium (standard tier with add-ons)
+
+### What you get
+- Courses and lessons: Teachers build courses from lessons and resources for the classes they already teach.
+- Assignments and quizzes: Set work, collect submissions and run quizzes, with marks going to the gradebook.
+- Gradebook: One gradebook per course, filled from assignments and quizzes.
+- Planner and announcements: Students see what is due and the latest notices in one place.
+- Offline use: Students can keep learning when their connection drops and sync later.
+- Guardian view: A private read-only link lets a parent follow a student's learning without an account.
+
+### How it works
+1. Create a course: Teachers create a course for their class and add lessons.
+2. Assign work: Assignments and quizzes are set with due dates that appear in the student planner.
+3. Mark and give feedback: Submissions are marked and the gradebook fills itself.
+4. Track progress: Analytics and competency tracking show who needs help.
+
+### Is the Doravo Core LMS a separate system?
+No. It is a module of Doravo Core, so courses use the same students, teachers and classes as the rest of the school.
+
+### Can students use the LMS offline?
+Yes, with the offline use add-on. Students can keep working when the connection drops and their work syncs when they are back online.
+
+### Can parents see LMS progress?
+Yes, with the guardian view add-on. A parent receives a private read-only link to follow a student's learning.
+
+### Does the LMS issue certificates?
+Yes. Course certificates carry a code that anyone can check on a public verification page.
+
+---
+
+## Attendance in seconds, with a QR code and a passcode.
+URL: https://www.doravocore.co.ke/features/attendance
+
+Teachers keep class registers in Doravo Core, or let students check themselves in by scanning a QR code with a rotating passcode. Every mark rolls up into attendance reports for the teacher, the student and the office.
+
+### How does QR attendance work in Doravo Core?
+With QR attendance in Doravo Core, the teacher shows a QR code with a 4-digit passcode that keeps changing, and students check in from their own portal. A location check can be switched on so check-ins only count from school; when it is off, the rotating passcode stops a code being shared from outside the room.
+
+- Module: Attendance
+- Methods: Class register, QR code with rotating passcode
+- Location check: Optional, set by the school
+- Plan: All plans
+
+### What you get
+- Class registers: Teachers take the register by class or subject from their portal.
+- QR check-in: Students scan the code shown in class and check in from their own portal.
+- Rotating passcode: A 4-digit passcode changes as the session runs, so a photo of the code goes stale.
+- Optional location: Switch on a location check when you want check-ins to count only on campus.
+- Reports for everyone: Teachers, students and administrators each see attendance reports for their scope.
+- Exports: Download attendance as a PDF or spreadsheet for meetings and returns.
+
+### How it works
+1. Open a session: The teacher opens a check-in for the lesson or uses the class register.
+2. Students check in: Students scan the QR code and enter the current passcode.
+3. Save the record: Check-ins are saved to the class attendance record.
+4. Review reports: Attendance rolls up by student, class and term.
+
+### Do students need an app to check in?
+No. Students check in from the Doravo Core student portal in their phone's browser.
+
+### Is location tracking required?
+No. The location check is optional. When it is off, the rotating 4-digit passcode keeps check-ins to the people in the room.
+
+### Can teachers still use a normal register?
+Yes. Class registers work alongside QR check-in.
+
+### Who can see attendance reports?
+Teachers see their classes, students see their own record and administrators see the whole school.
+
+---
+
+## Boarding operations, recorded from the gate to the dining hall.
+URL: https://www.doravocore.co.ke/features/boarding
+
+Doravo Core records who left, when they came back and who was served, alongside each student's academic record, so the gate book and meal list are no longer separate.
+
+### How does Doravo Core manage boarding schools?
+Doravo Core manages boarding by handling leave-out requests from the student portal through approval, issuing a gate pass code that is scanned once on the way out and again on return, and issuing single-use daily meal codes that the kitchen verifies against each student's meal card balance.
+
+- Module: Boarding & Welfare
+- Leave types: Short stay, long stay and emergency
+- Gate: Exit and return times recorded per pass
+- Plan: Standard and Premium
+
+### What you get
+- Leave-out requests: Students request short-stay, long-stay or emergency leave; staff approve or decline.
+- Gate passes: The first scan records the exit time, the second scan records the return and closes the pass.
+- Meal codes: Each day's meal code works once and reduces the student's meal card balance.
+- Kitchen records: Kitchen staff verify codes and see each student's remaining meal card balance.
+- Linked to the student: Movement and meals sit next to the student's record, not in a separate book.
+- A clear trail: Every gate scan and meal code is logged with the time and the staff member who verified it.
+
+### How it works
+1. Request: The student requests leave from the portal.
+2. Approve: Boarding staff approve, and a gate pass code is issued.
+3. Scan out and in: The gate scans the code on exit and again on return.
+4. Serve meals: The kitchen verifies each day's single-use meal code.
+
+### Can a gate pass be reused?
+No. A gate pass records the exit on the first scan and the return on the second, and a closed pass is rejected.
+
+### How do meal codes work?
+Each student gets a daily meal code that can be used once. Verifying it marks it used and reduces the student's meal card balance.
+
+### What leave types are supported?
+Short stay, long stay and emergency leave, each with its own default duration.
+
+### Who can approve leave-out?
+Administrators and the staff they grant the leave-out page to.
+
+---
+
+## Student council elections, run online from start to finish.
+URL: https://www.doravocore.co.ke/features/student-elections
+
+The Voting module in Doravo Core takes a school election from applications to published results, with voter conditions and a live view of turnout, and no paper ballots to count.
+
+### How do online student elections work in Doravo Core?
+Online student elections in Doravo Core run in stages: the election officer sets up posts and parties, opens candidate applications and approves candidates, generates ballots, opens voting for eligible students in their portal, watches turnout live, closes voting and publishes the results.
+
+- Module: Voting
+- Stages: Applications, ballots, voting, results
+- Controls: Voter conditions and a blacklist
+- Plan: Standard and Premium
+
+### What you get
+- Posts and parties: Set up the positions and any parties or slates for the election.
+- Candidate applications: Students apply in the portal; officers approve or decline each application.
+- Voter conditions: Decide who may vote, and exclude anyone on the blacklist.
+- Voting in the portal: Eligible students vote once, from their own signed-in portal.
+- Live turnout: Officers follow turnout while voting is open.
+- Published results: Results are counted automatically and published when the officer is ready.
+
+### How it works
+1. Set up: Create the election, posts and parties.
+2. Apply: Open applications and approve the candidates.
+3. Vote: Generate ballots and open voting for eligible students.
+4. Publish: Close voting and publish the results.
+
+### Can a student vote twice?
+No. Each eligible student votes once, from their own signed-in portal.
+
+### Can we restrict who may vote?
+Yes. Voter conditions decide who is eligible, and a blacklist excludes specific students.
+
+### Are results counted automatically?
+Yes. Votes are counted by the system and published when the election officer chooses.
+
+### Can candidates apply online?
+Yes. Students submit applications in the portal, and officers approve or decline them before ballots are generated.
+
+---
+
+## Timetables without clashes, and course registration online.
+URL: https://www.doravocore.co.ke/features/timetabling
+
+Doravo Core's Timetabling module builds the class timetable from your week, teachers and lessons, runs the semester course bulletin where students register for units, and schedules the paper exam timetable, so everyone sees their own timetable in their portal.
+
+### How does Doravo Core make a school timetable?
+Doravo Core makes a school timetable by taking the school week, the classes, rooms, teachers and the lessons each class needs, then placing every lesson so that no teacher, class or room is booked twice, keeping double lessons together and difficult subjects early in the day. The timetabler can move or lock lessons by hand, compare versions and publish, after which each teacher and student sees their own timetable.
+
+- Module: Timetabling
+- Modes: Fixed class timetable, course registration, or both
+- Who uses it: Deputy principals, registrars, examinations officers, teachers, students
+- Plan: Standard and Premium
+
+### What you get
+- Timetable generator: Days, periods and breaks, then classes, rooms, teachers and lessons; every lesson is placed without clashes.
+- Double lessons and limits: Doubles stay together and never run across a break; teacher days off, gaps and lessons per day are respected.
+- Edit by hand: Move, swap or lock a lesson with an instant clash check, keep versions and publish when ready.
+- Course bulletin: Colleges and TVETs list the units offered each semester with times, rooms, lecturers and capacity.
+- Online registration: Students register from their portal and see clashes and full classes before they choose.
+- Exam timetable: Papers scheduled so no student sits two at once, with rooms and invigilators allocated.
+
+### How it works
+1. Describe the week: Set days, periods and breaks, then add classes, rooms, teachers and subjects.
+2. Add the lessons: For each class, the subject, teacher, room and lessons per week, including doubles.
+3. Generate and adjust: Generate, check the few lessons that need a decision, move or lock by hand.
+4. Publish: Teachers and students see their own timetable; colleges open course registration.
+
+### Can teachers have days when they do not teach?
+Yes. Mark the periods a teacher is unavailable, and set the most lessons a day and the most free gaps a teacher should have.
+
+### What happens if not every lesson fits?
+The generator places what it can, lists the lessons left over and why, and can relax rules one step at a time, such as allowing a subject twice a day, for you to approve.
+
+### Can unpaid fees stop course registration?
+Yes, if the school switches it on in Fees. Registration can be paused for overdue fees or opened once a set share of fees is paid, and dropping a course is never blocked.
+
+### Do teachers and students see their own timetable?
+Yes. Once published, each teacher sees their lessons and each student sees their class timetable or, in colleges, the units they registered for.
+
+---
+
+## Teaching practice, organised for teacher training colleges.
+URL: https://www.doravocore.co.ke/features/practicum
+
+Doravo Core's Practicum module keeps regions, placement schools, trainees and supervisors in one place, allocates supervisors to trainees and collects their assessments, so the TP office is not run from spreadsheets.
+
+### How does Doravo Core manage teaching practice?
+Doravo Core manages teaching practice by recording regions and placement schools, placing trainees, allocating supervisors to trainees automatically or by hand for each practicum session, and letting each supervisor score only their own trainees. Session reports bring the assessments together for the college.
+
+- Module: Practicum
+- Built for: Teacher training colleges and attachment programmes
+- Allocation: Automatic or manual, per session
+- Plan: Premium
+
+### What you get
+- Regions and schools: Keep the list of regions and placement schools up to date.
+- Trainee placement: Place trainees in schools, one by one or in bulk.
+- Supervisor allocation: Allocate supervisors to trainees automatically for a session, then adjust by hand.
+- Own trainees only: Each supervisor sees and scores only the trainees allocated to them.
+- Assessments: Supervisors record assessments against each trainee's placement.
+- Session reports: Bring every assessment for a session together in one report.
+
+### How it works
+1. Prepare: Add regions, placement schools and supervisors.
+2. Place trainees: Place trainees and open a practicum session.
+3. Allocate: Auto-allocate supervisors, then deploy.
+4. Assess and report: Supervisors score their trainees and the college reviews the session report.
+
+### Who is the Practicum module for?
+Teacher training colleges and any institution that places students on teaching practice or attachment.
+
+### Can supervisors be allocated automatically?
+Yes. Supervisors can be allocated to trainees automatically for a session and then adjusted by hand.
+
+### Can supervisors see other supervisors' trainees?
+No. Each supervisor sees and scores only the trainees allocated to them.
+
+### Has the Practicum module been used by colleges?
+Doravo Core has been tried at Asumbi TTC, Eregi TTC and Kwale TTC, and it worked successfully.
+
+---
+
+## Choose the modules your school needs.
+URL: https://www.doravocore.co.ke/plans
+
+Doravo Core comes in three plans. Start with records, attendance and fees, add exams and learning, or take everything including offline exams and AI marking.
+
+### What plans does Doravo Core offer?
+Doravo Core offers three plans: Basic (core records and report cards, attendance and fees), Standard (adds online exams, the LMS, boarding, student elections and the website editor) and Premium (adds AI marking, secure offline exams, practicum and the full LMS). Modules can also be switched on one at a time, and single pages inside a module can be switched off. Prices depend on your school; message us for a quote.
+
+### Plans
+- Basic: Core: students, staff, academics and report cards, notifications, school settings; Attendance: registers, reports and QR / passcode check-in; Fees & Finance: fee structures, invoices, M-Pesa and card payments, receipts and statements. 1,000 SMS a month.
+- Standard: Everything in Basic; Examinations: e-assessments, main examinations, marking board and examination wallet; Learning (LMS): courses, assignments, quizzes and gradebook; Boarding & Welfare: leave-out, gate, meals and kitchen; Timetabling: class timetable generator, course registration and exam timetable; Student elections and the school website editor. 5,000 SMS a month.
+- Premium: Everything in Standard; AI-assisted marking; Secure offline exams and invigilation; Practicum (teaching practice and attachment); LMS standard: discussions, learning paths, competency tracking and analytics, plus offline use and the guardian view. 20,000 SMS a month.
+
+### How much does Doravo Core cost?
+Prices depend on the school and the plan or modules chosen. Message Doravo on WhatsApp for a quote.
+
+### Can we add a single module instead of a whole plan?
+Yes. Modules can be switched on one at a time, for example adding Secure Offline Exams to a Standard school.
+
+### What happens if we use more SMS than the plan includes?
+Each plan includes a monthly SMS allowance. Talk to us about your school's expected volume when you ask for a quote.
+
+### Is there a demo before we pay?
+Message Doravo on WhatsApp at +254 708 903 949 or email info@doravocore.co.ke for a walkthrough.
+
+---
+Contact: WhatsApp +254 708 903 949, info@doravocore.co.ke

@@ -1,0 +1,107 @@
+/* =========================
+   ASUMBI TTC MODERN THEME
+========================= */
+
+:root {
+  --primary: #4f46e5;
+  --secondary: #0a0f1c;
+  --accent: #fbbf24;
+  --glass: rgba(255, 255, 255, 0.06);
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: radial-gradient(circle at top, #111827, #0a0f1c, #050814);
+  color: white;
+}
+
+/* smooth transitions */
+* {
+  transition: all 0.25s ease;
+}
+
+/* ---- THEME SWITCH: never animate a whole-page theme change ----
+   ThemeContext adds .theme-switching for ~1 frame while it flips the theme.
+   Without this the global transition above smears every colour change
+   (and let the page look stuck half-dark). */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* ---- EXAM FEATURE: the page itself is LIGHT unless the user chose dark ----
+   The body above is a dark gradient for the rest of the app. Inside the exam
+   feature (ThemeContext adds .exam-scope) the body follows the exam theme, so
+   there is never a black strip, overscroll area or loading flash behind a
+   light exam page. Fallback colours match the page tokens, so this works
+   even before a page has injected its own --bg / --text. */
+html.exam-scope body {
+  background: var(--bg, #F8FAFC);
+  color: var(--text, #0B0F19);
+}
+html.exam-scope[data-theme='dark'] body {
+  background: var(--bg, #0F1115);
+  color: var(--text, #FFFFFF);
+}
+
+/* glass card */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+/* hover lift */
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+}
+
+/* buttons */
+.btn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  color: white;
+}
+
+.btn-danger {
+  background: #ef4444;
+  color: white;
+}
+
+/* sidebar active */
+.active {
+  background: rgba(79,70,229,0.25);
+
+  padding-left: 10px;
+}
+
+/* music paper: a student's drawing sheet inside a rendered answer
+   (marking screens, marked paper, admin review). Always a white "paper". */
+img[data-music-sheet] {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px 0;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+/* music paper: marker's annotations laid over the student's drawing */
+.music-sheet-stack { position: relative; display: block; margin: 10px 0; line-height: 0; }
+.music-sheet-stack > img[data-music-sheet] { margin: 0; }
+.music-sheet-stack > img.music-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; border: 0; background: transparent; pointer-events: none;
+}

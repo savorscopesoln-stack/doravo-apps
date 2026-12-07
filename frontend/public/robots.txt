@@ -1,0 +1,58 @@
+# Doravo Core. Public pages: /, /features/*, /plans. Everything else is the signed-in app.
+# A crawler that matches a named group ignores the * group, so the private paths are
+# repeated in the AI group below (otherwise AI crawlers could crawl /login, /admin etc.).
+
+User-agent: *
+Allow: /$
+Allow: /features/
+Allow: /plans
+Allow: /assets/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /login
+Disallow: /register
+Disallow: /admin
+Disallow: /teacher
+Disallow: /student
+Disallow: /take-assessment
+Disallow: /offline-exams
+Disallow: /api
+Disallow: /f/
+Disallow: /r/
+Disallow: /t/
+Disallow: /g/
+Disallow: /verify/
+
+# AI search and answer engines: welcome on the public pages, same private paths blocked.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bingbot
+Allow: /$
+Allow: /features/
+Allow: /plans
+Allow: /assets/
+Allow: /llms.txt
+Allow: /llms-full.txt
+Disallow: /login
+Disallow: /register
+Disallow: /admin
+Disallow: /teacher
+Disallow: /student
+Disallow: /take-assessment
+Disallow: /offline-exams
+Disallow: /api
+Disallow: /f/
+Disallow: /r/
+Disallow: /t/
+Disallow: /g/
+Disallow: /verify/
+
+Sitemap: https://www.doravocore.co.ke/sitemap.xml
