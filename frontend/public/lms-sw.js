@@ -125,7 +125,7 @@ function saveShell() {
     });
   });
 }
-/* Save every file of this release that is not saved yet, 4 at a time; drop files of older releases. */
+/* Save every file of this release that is not saved yet, 2 at a time (update 31; was 4); drop files of older releases. */
 var precaching = null;
 function precacheAll() {
   if (precaching) return precaching;
@@ -140,7 +140,7 @@ function precacheAll() {
           ks.forEach(function (r) { var p = new URL(r.url).pathname; have[p] = 1; if (/^\/assets\/[^?#]+\.(js|css)$/i.test(p) && !want[p]) stale.push(r); });
           return Promise.all(stale.map(function (r) { return c.delete(r); })).then(function () {
             var missing = files.filter(function (f) { return !have[f]; });
-            return fill(c, missing, 4).then(function (n) { return { ok: true, version: list.version || "", total: files.length, added: n, removed: stale.length }; });
+            return fill(c, missing, 2).then(function (n) { return { ok: true, version: list.version || "", total: files.length, added: n, removed: stale.length }; });
           });
         });
       });

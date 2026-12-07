@@ -6,6 +6,7 @@ import { requestReauth, REAUTH_CODE } from "./utils/reauth";
 import { createOfflineSchool, onlineOnly as offlineOnlineOnly, serverDown, OFFLINE_WAIT_MS as SCHOOL_WAIT_MS } from "./utils/offlineSchool";
 import { idbBackend } from "./utils/lmsOfflinePacks";
 import { trackRequests } from "./utils/navProgress";
+import { signOut } from "./utils/signOut";
 
 // ================================
 // BASE URL
@@ -301,8 +302,8 @@ API.interceptors.response.use(
           window.location.href = `${window.location.pathname}?expired=1`;
         }
       } else if (window.location.pathname !== "/login") {
-        // avoid redirect loop
-        window.location.href = "/login";
+        // avoid redirect loop. Update 31: the same full sign-out as the button (Back cannot show the pages).
+        signOut();
       }
     }
 

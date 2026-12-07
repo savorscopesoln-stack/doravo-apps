@@ -9,14 +9,16 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "check:ui": "node scripts/check-ui-rules.mjs",
-    "prebuild": "node scripts/check-ui-rules.mjs",
+    "check:imports": "node scripts/check-imports.mjs",
+    "prebuild": "node scripts/check-ui-rules.mjs && node scripts/check-imports.mjs",
     "test:cache": "node scripts/test-api-cache.mjs",
     "test:offline": "node scripts/test-offline-pack.mjs",
     "test:offline-school": "node scripts/test-offline-school.mjs",
     "test:guides": "node scripts/test-guides.mjs",
     "test:timetable-pdf": "node scripts/test-timetable-pdf.mjs",
     "test:results-analytics": "node scripts/test-results-analytics.mjs",
-    "test:nav-progress": "node scripts/test-nav-progress.mjs"
+    "test:nav-progress": "node scripts/test-nav-progress.mjs",
+    "test:session": "node scripts/test-session.mjs"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.3.0",

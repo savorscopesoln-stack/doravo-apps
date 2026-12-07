@@ -1,9 +1,13 @@
 # Builds the Doravo Core apps and publishes them as a GitHub release (update 30).
 # Every installed app (1.2.0 and newer) then downloads the new version and installs it when it is closed.
 #
-# Run it from GitHub: Actions > "Release the apps" > Run workflow. First raise the version:
-#   apps/android/app.properties: versionCode (+1) and versionName
-#   apps/windows/package.json:   version
+# AUTOMATIC: push to main a change that raises an app version and this runs by itself:
+#   apps/android/app.properties: versionCode (+1) and versionName      -> new Android app
+#   apps/windows/package.json:   version                               -> new Windows apps
+# Only the app whose version went up is rebuilt; the other is copied from the previous release.
+# Website-only changes (frontend/, backend/) never start it: the apps show the live site, so they get those at once.
+# It can also be started by hand: Actions > "Release the apps" > Run workflow.
+#
 # One-time setup (Settings > Secrets and variables > Actions > New repository secret):
 #   ANDROID_KEYSTORE_BASE64  the release key apps/android/keys/doravo-release.jks, base64-encoded
 #                            (Linux/Mac: base64 -w0 doravo-release.jks; Windows PowerShell:
@@ -14,6 +18,11 @@
 name: Release the apps
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - apps/android/app.properties
+      - apps/windows/package.json
   workflow_dispatch:
     inputs:
       notes:
@@ -24,8 +33,31 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: apps-release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.what.outputs.android }}
+      windows: ${{ steps.what.outputs.windows }}
+      release: ${{ steps.what.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - id: what
+        name: Which apps have a new version?
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DORAVO_REPO: ${{ github.repository }}
+        run: node apps/release/what-to-build.mjs
+
   android:
+    needs: check
+    if: needs.check.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +98,8 @@ jobs:
         with: { name: android, path: apps/android/out/*.apk, if-no-files-found: error }
 
   windows:
+    needs: check
+    if: needs.check.outputs.windows == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,20 +121,24 @@ jobs:
             apps/windows/out/latest.yml
 
   publish:
-    needs: [android, windows]
+    needs: [check, android, windows]
+    # runs when there is something to release and no build failed (a skipped build is fine: that app is copied over)
+    if: always() && needs.check.outputs.release == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "20" }
       - uses: actions/download-artifact@v4
+        if: needs.check.outputs.android == 'true'
         with: { name: android, path: apps/android/out }
       - uses: actions/download-artifact@v4
+        if: needs.check.outputs.windows == 'true'
         with: { name: windows, path: apps/windows/out }
       - name: Publish the release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DORAVO_REPO: ${{ github.repository }}
-          NOTES: ${{ inputs.notes }}
+          NOTES: ${{ inputs.notes || github.event.head_commit.message }}
         run: |
           if [ -n "$NOTES" ]; then node apps/release/publish.mjs --notes "$NOTES"; else node apps/release/publish.mjs; fi

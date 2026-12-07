@@ -218,6 +218,38 @@ await test("update 30: apps older than 1.2.0 are asked to install the new versio
   assert.ok(!fs.existsSync(new URL("../public/downloads/Doravo-Core.apk", import.meta.url)), "the APK is no longer copied into the website");
 });
 
+await test("1.3.0: the landing page reads each app's version from the newest GitHub release", async () => {
+  const { appsFromRelease, fetchAppRelease, formatSize, APP_RELEASE_API } = await import("../src/utils/appUpdate.js");
+  const asset = (name, size) => ({ name, size });
+  // the live v1.2.0 release (versioned file names, notes without the versions line)
+  const v120 = { tag_name: "v1.2.0", draft: false, prerelease: false, body: "better perfomance", published_at: "2026-12-07T09:19:19Z", html_url: "https://github.com/x",
+    assets: [asset("Doravo-Core-1.2.0-portable.exe", 103020048), asset("Doravo-Core-1.2.0.apk", 198616), asset("Doravo-Core-Portable.exe", 103020048),
+      asset("Doravo-Core-Setup-1.2.0.exe", 113449716), asset("Doravo-Core-Setup.exe", 113449716), asset("Doravo-Core.apk", 198616), asset("latest.yml", 351)] };
+  assert.deepEqual(appsFromRelease(v120).apps, { android: { version: "1.2.0", size: "0.2 MB" }, windows: { version: "1.2.0", size: "108 MB" }, portable: { version: "1.2.0", size: "98 MB" } });
+  // only Android raised: Windows files carried over from 1.2.0 keep their own version
+  const mixed = { tag_name: "v1.3.0", body: "Faster\n\nApp versions: Android 1.3.0, Windows 1.2.0.",
+    assets: [asset("Doravo-Core-1.3.0.apk", 219096), asset("Doravo-Core-Setup-1.2.0.exe", 1), asset("Doravo-Core-1.2.0-portable.exe", 1)] };
+  const m = appsFromRelease(mixed).apps;
+  assert.equal(m.android.version, "1.3.0"); assert.equal(m.windows.version, "1.2.0"); assert.equal(m.portable.version, "1.2.0");
+  // no versioned names: the notes' line, then the tag
+  assert.equal(appsFromRelease({ tag_name: "v1.4.0", body: "App versions: Android 1.4.0, Windows 1.3.5.", assets: [asset("Doravo-Core.apk", 5)] }).apps.windows.version, "1.3.5");
+  assert.equal(appsFromRelease({ tag_name: "v1.4.0", body: "", assets: [] }).apps.android.version, "1.4.0");
+  assert.equal(appsFromRelease({ tag_name: "v2.0.0", draft: true, assets: [] }), null);
+  assert.equal(appsFromRelease({ message: "Not Found" }), null);
+  assert.equal(formatSize(0), ""); assert.equal(formatSize(219096), "0.2 MB");
+  // fetched at most once an hour; null (static fallback) when GitHub fails
+  const store = new Map(); const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  let calls = 0;
+  const ok = async (url) => { calls++; assert.equal(url, APP_RELEASE_API); return { ok: true, json: async () => v120 }; };
+  assert.equal((await fetchAppRelease({ fetchImpl: ok, storage, now: 1000 })).apps.android.version, "1.2.0");
+  await fetchAppRelease({ fetchImpl: ok, storage, now: 1000 + 30 * 60 * 1000 });
+  assert.equal(calls, 1);
+  await fetchAppRelease({ fetchImpl: ok, storage, now: 1000 + 61 * 60 * 1000 });
+  assert.equal(calls, 2);
+  assert.equal(await fetchAppRelease({ fetchImpl: async () => ({ ok: false, status: 403 }), storage: null }), null);
+  assert.equal(await fetchAppRelease({ fetchImpl: async () => { throw new Error("offline"); }, storage: null }), null);
+});
+
 await test("update 9: the build lists every app file for the phone (dist/sw-precache.json, public files only)", () => {
   const f = new URL("../dist/sw-precache.json", import.meta.url);
   if (!fs.existsSync(f)) { console.log("        (skipped: run npm run build first)"); return; }

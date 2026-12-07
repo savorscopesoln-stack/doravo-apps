@@ -2,6 +2,7 @@ import React from "react";
 import { UserCog } from "lucide-react";
 import { Screen, PageHeader } from "../components/dashboard/DashboardKit";
 import PasskeyCard from "../components/PasskeyCard";
+import ProfilePhotoCard from "../components/ProfilePhotoCard";
 
 /* /profile for admin / sub-admin / module-admin accounts (the sidebar profile
    card links here). Students and teachers have their own profile pages, which
@@ -21,6 +22,7 @@ export default function AccountSecurity() {
         Icon={UserCog}
         desc={[user.username, role].filter(Boolean).join(" · ")}
       />
+      <ProfilePhotoCard name={user.name || user.username} />
       <PasskeyCard />
     </Screen>
   );

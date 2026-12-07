@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import {
   ChevronLeft, ChevronRight, Menu, LogOut, Sun, Moon, GraduationCap, X, Inbox, Eye, EyeOff, ArrowLeft, AlertTriangle,
 } from "lucide-react";
+import { useMyPhoto } from "../../utils/profilePhoto";
 
 /* Shared look for the admin, student and teacher dashboards.
    Tokens are scoped to .dc-app (not :root) so the older "dash-tokens"
@@ -285,6 +286,15 @@ html:has(.dc-app[data-theme='dark']), html:has(.dc-app[data-theme='dark']) body 
   background: var(--primary-tint); color: var(--primary);
   font-size: 12.5px; font-weight: 600; letter-spacing: .01em;
 }
+.dc-avatar { position: relative; overflow: hidden; }
+/* update 32: the person's own photo instead of initials (initials stay underneath until it loads, and if it cannot) */
+.dc-avatar.has-photo { background: var(--hover); box-shadow: 0 0 0 1.5px var(--card, var(--bg)), 0 0 0 3px var(--primary-tint); }
+.dc-avatar-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; opacity: 0; transition: opacity .35s ease; }
+.dc-avatar-img[data-on='true'] { opacity: 1; }
+.dc-top-avatar { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; flex-shrink: 0; transition: transform .12s ease; }
+.dc-top-avatar:hover .dc-avatar { box-shadow: 0 0 0 1.5px var(--card, var(--bg)), 0 0 0 3px var(--primary); }
+.dc-top-avatar:active { transform: scale(.94); }
+.dc-top-avatar:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .dc-user-name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-user-meta { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
 
@@ -671,6 +681,37 @@ export function useDashboardStyles() {
 /* ── helpers ── */
 export const initials = (name = "") =>
   String(name).trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "U";
+
+/* update 32: round avatar — the photo when there is one (tiny saved copy first, so it shows at once and offline),
+   otherwise the initials. A photo that fails to load falls back to the initials. */
+export function Avatar({ name = "", photo = null, thumb = null, size, className = "" }) {
+  // Remember WHICH address failed / finished loading, so a new photo starts fresh without an effect.
+  const [failedSrc, setFailedSrc] = useState(null);
+  const [loadedSrc, setLoadedSrc] = useState(null);
+  const full = photo && failedSrc !== photo ? photo : null;
+  // Small avatars use the saved 96 px copy; big ones (profile card) load the full photo over that copy.
+  const src = (size > 48 && full) ? full : (thumb || full);
+  const on = !!src && (src === thumb || loadedSrc === src);
+  const style = size ? { width: size, height: size, fontSize: Math.round(size * 0.39) } : {};
+  if (thumb && src !== thumb) { style.backgroundImage = `url("${thumb}")`; style.backgroundSize = "cover"; }
+  return (
+    <span className={`dc-avatar${src ? " has-photo" : ""}${className ? ` ${className}` : ""}`} style={style} aria-hidden="true">
+      {!on && !style.backgroundImage && initials(name)}
+      {src && (
+        <img
+          className="dc-avatar-img"
+          src={src}
+          alt=""
+          draggable="false"
+          decoding="async"
+          data-on={on ? "true" : "false"}
+          onLoad={() => setLoadedSrc(src)}
+          onError={() => { if (src !== thumb) setFailedSrc(photo); }}
+        />
+      )}
+    </span>
+  );
+}
 
 export const greeting = (date = new Date()) => {
   const h = date.getHours();
@@ -1118,6 +1159,8 @@ export function AppShell({
   title, headerRight, routeKey, children,
 }) {
   useDashboardStyles();
+  const myPhoto = useMyPhoto(); // update 32: the signed-in person's photo for both avatars
+  const photo = user.photo !== undefined ? { url: user.photo || null, thumb: user.thumb || null } : myPhoto;
 
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("dc-sidebar-collapsed") === "1");
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -1336,7 +1379,7 @@ export function AppShell({
               title={collapsed ? `${user.name || ""} · ${user.meta || ""}` : undefined}
               aria-label={`Signed in as ${user.name || "user"}. Open profile.`}
             >
-              <span className="dc-avatar">{initials(user.name)}</span>
+              <Avatar name={user.name} photo={photo.url} thumb={photo.thumb} />
               <span className="dc-fade-label" style={{ minWidth: 0, flex: 1 }}>
                 <div className="dc-user-name">{user.name || "User"}</div>
                 {user.meta && <div className="dc-user-meta">{user.meta}</div>}
@@ -1397,6 +1440,17 @@ export function AppShell({
               {new Date().toLocaleDateString("en-KE", { weekday: "short", day: "numeric", month: "short" })}
             </span>
             <ThemeToggle theme={theme} onToggle={onToggleTheme} inShell />
+            {user.onClick && (
+              <button
+                type="button"
+                className="dc-top-avatar"
+                onClick={user.onClick}
+                title={user.name ? `${user.name} · Profile` : "Profile"}
+                aria-label={`Signed in as ${user.name || "user"}. Open profile.`}
+              >
+                <Avatar name={user.name} photo={photo.url} thumb={photo.thumb} size={32} />
+              </button>
+            )}
           </div>
         </header>
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import API, { resolvePhotoUrl } from "../../api";
 import PasskeyCard from "../../components/PasskeyCard";
+import { setMyPhoto } from "../../utils/profilePhoto";
 import useSchoolSettings from "../../hooks/useSchoolSettings";
 import { schoolInfoFromSettings } from "../../utils/schoolInfo";
 import { UserRound, KeyRound, CheckCircle2, AlertTriangle, Camera, IdCard, Save, Send } from "lucide-react";
@@ -197,6 +198,7 @@ export default function StudentProfile() {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setUser((u) => ({ ...u, photoUrl: res.data.photoUrl }));
+      setMyPhoto(res.data.photoUrl); // update 32: the sidebar / top-bar avatar changes at once
       setPhotoTone("success");
       setPhotoMsg("Profile photo updated.");
     } catch (err) {

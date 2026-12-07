@@ -78,6 +78,24 @@ const HOW_TITLE = {
   "in-app": "First open this page in your browser:",
 };
 
+/* Update 31: when may this tab save the app files for offline (see the effect in InstallBanner)? */
+const APP_FILES_TRY = "dv:app-files-try";
+function appFilesDue(now = Date.now()) {
+  try {
+    const c = navigator.connection;
+    if (c && (c.saveData || /(^|-)2g$/.test(String(c.effectiveType || "")))) return false;
+  } catch { /* unknown connection: go on */ }
+  try {
+    const v = JSON.parse(sessionStorage.getItem(APP_FILES_TRY) || "null");
+    if (v && v.ok) return false;
+    if (v && now - Number(v.at || 0) < 10 * 60 * 1000) return false;
+  } catch { /* ignore */ }
+  return true;
+}
+function markAppFilesTry(ok = false) {
+  try { sessionStorage.setItem(APP_FILES_TRY, JSON.stringify({ at: Date.now(), ok })); } catch { /* ignore */ }
+}
+
 export default function InstallBanner() {
   const { pathname } = useLocation();
   const [, force] = useState(0);
@@ -100,8 +118,16 @@ export default function InstallBanner() {
   }, [pathname]);
 
   // Signed-in student / teacher, online: make sure every screen of this release is saved for offline use.
+  // Update 31 (lag): never while a page is opening. It waits until the phone is idle, skips data-saver / 2G, and runs
+  // once per tab (a failed try waits 10 minutes) instead of on every screen.
   useEffect(() => {
-    if (readUser() && isLongSessionUser() && online()) saveAppFilesForOffline();
+    if (!(readUser() && isLongSessionUser() && online()) || !appFilesDue()) return undefined;
+    let id = null;
+    const go = () => { markAppFilesTry(); saveAppFilesForOffline().then((r) => { if (r && r.ok) markAppFilesTry(true); }); };
+    const t = setTimeout(() => {
+      if ("requestIdleCallback" in window) id = window.requestIdleCallback(go, { timeout: 15000 }); else go();
+    }, 6000);
+    return () => { clearTimeout(t); if (id != null && "cancelIdleCallback" in window) window.cancelIdleCallback(id); };
   }, [pathname]);
 
   if (typeof navigator === "undefined") return null;

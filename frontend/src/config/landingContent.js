@@ -70,7 +70,7 @@ export const PHONE_APP = {
    (apps/release/publish.mjs). The installed apps update themselves from the same release.
    /downloads/Doravo-Core.apk on this site forwards to the same file (vercel.json), for old links. */
 export const APP_RELEASES = "https://github.com/savorscopesoln-stack/doravo-apps/releases/latest/download";
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.4.0";   // shown until GitHub answers; then the page shows the versions in the newest GitHub release (1.4.0)
 /** The first app version that updates itself. Older apps are asked to install the new version once. */
 export const APP_SELF_UPDATING = "1.2.0";
 export const APP_DOWNLOADS = [

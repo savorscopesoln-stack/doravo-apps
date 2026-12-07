@@ -9,8 +9,7 @@ import useUnreadNotifications from "../../hooks/useUnreadNotifications";
 import { visibleHubs } from "../../moduleHubs";
 import useInstitutionProfile from "../../hooks/useInstitutionProfile";
 import { profileAllowsTab } from "../../utils/institutionProfile";
-import { clearApiCache } from "../../api";
-import { wipeOfflineDeviceData } from "../../utils/lmsOfflineWipe";
+import { signOut } from "../../utils/signOut";
 
 /* =========================================================================
    ADMIN LAYOUT — keeps the admin sidebar on every admin page (it used to exist on the Dashboard only, and
@@ -44,13 +43,7 @@ function AdminShell({ user }) {
       : (hub.tabs.some((t) => t.page === "Notifications") ? unread : 0)),
   });
 
-  const logout = () => {
-    wipeOfflineDeviceData();
-    clearApiCache();
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    window.location.href = "/login";
-  };
+  const logout = () => signOut(); // update 31: clears everything of this person; Back then shows the landing page
 
   return (
     <AppShell

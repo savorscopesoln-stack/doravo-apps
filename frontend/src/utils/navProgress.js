@@ -55,6 +55,12 @@ export function inNavWindow(at = now()) {
 
 export function isBusy() { return busy > 0; }
 
+/** Update 31: has the page finished opening, data included? Not busy, and nothing started or ended for QUIET_MS.
+    The apps keep their loading screen up until this says yes (window.__doravoSettled, see main.jsx), so the
+    dashboard appears complete instead of an empty page that fills in later. */
+export const QUIET_MS = 450;
+export function settled(at = now()) { return busy === 0 && at - activityAt >= QUIET_MS; }
+
 export function subscribe(fn) {
   subs.add(fn);
   return () => subs.delete(fn);

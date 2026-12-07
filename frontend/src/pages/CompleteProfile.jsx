@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import API from "../api";
 import { AlertTriangle, UserCheck, LogOut } from "lucide-react";
 import { AuthScreen, Button } from "../components/dashboard/DashboardKit";
-import { clearSignedInData } from "../utils/deviceKeep";
+import { signOut } from "../utils/signOut";
 
 /* =========================================================
    COMPLETE PROFILE (STUDENTS)
@@ -102,8 +102,7 @@ export default function CompleteProfile() {
   };
 
   const logout = () => {
-    clearSignedInData(); // keeps the device's exam-mode schedule and offline key (utils/deviceKeep.js)
-    navigate("/login", { replace: true });
+    signOut(); // update 31: one sign-out for every role (utils/signOut.js)
   };
 
   const user = getUser();

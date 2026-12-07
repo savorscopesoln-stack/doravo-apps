@@ -3,7 +3,7 @@
    and the prerender guard that puts it back on app pages. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { begin, markNavigation, inNavWindow, isBusy, subscribe, trackRequests, _reset, NAV_WINDOW_MS, SESSION_MS } from "../src/utils/navProgress.js";
+import { begin, markNavigation, inNavWindow, isBusy, subscribe, trackRequests, _reset, NAV_WINDOW_MS, SESSION_MS, settled, QUIET_MS } from "../src/utils/navProgress.js";
 
 let n = 0, failed = 0;
 const test = async (name, fn) => {
@@ -30,6 +30,17 @@ function fakeAxios() {
 }
 
 console.log("navProgress");
+
+await test("update 31: settled only when nothing is loading and it has been quiet for a moment (the apps' loading screen)", () => {
+  const t0 = Date.now();
+  markNavigation(t0);
+  assert.equal(settled(t0 + 10), false, "the page just changed");
+  const end = begin();
+  assert.equal(settled(Date.now() + QUIET_MS + 50), false, "a request of the page is still out");
+  end();
+  assert.equal(settled(Date.now() + 10), false, "the answer just came: another request may follow");
+  assert.equal(settled(Date.now() + QUIET_MS + 10), true);
+});
 
 await test("begin / end count, and ending twice is harmless", () => {
   const seen = [];

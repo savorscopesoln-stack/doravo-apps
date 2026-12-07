@@ -2,7 +2,6 @@ import React, { Suspense, useEffect } from "react";
 import { useTheme } from "../../context/ThemeContext";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import PageFallback from "../../components/PageFallback";
-import { clearApiCache } from "../../api";
 import { usePortalPageAccess } from "../../hooks/usePortalPageAccess";
 import {
   LayoutDashboard, UserRound, Bell, BarChart3, FileText, MonitorCheck,
@@ -16,7 +15,7 @@ import { profileAllowsTab } from "../../utils/institutionProfile";
 import useHubShell from "../../hooks/useHubShell";
 import useUnreadNotifications from "../../hooks/useUnreadNotifications";
 import { AppShell } from "../../components/dashboard/DashboardKit";
-import { clearSignedInData } from "../../utils/deviceKeep";
+import { signOut } from "../../utils/signOut";
 
 // Exported: the admin Portal Pages screen reads this same registry,
 // so a page added here becomes controllable there automatically.
@@ -96,11 +95,7 @@ export default function TeacherLayout() {
   const isActivePath = (path) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
-  const logout = () => {
-    clearApiCache(); // update 8: wipes the saved-on-this-phone copy and last-seen lists too
-    clearSignedInData(); // keeps the device's exam-mode schedule and offline key (utils/deviceKeep.js)
-    navigate("/login");
-  };
+  const logout = () => signOut(); // update 31: one sign-out for every role (utils/signOut.js)
 
   const currentName =
     NAV_GROUPS.flatMap((g) => g.items).find((m) => isActivePath(m.path))?.name || "Dashboard";

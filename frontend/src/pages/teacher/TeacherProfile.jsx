@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import API, { resolvePhotoUrl } from "../../api";
 import PasskeyCard from "../../components/PasskeyCard";
+import { setMyPhoto } from "../../utils/profilePhoto";
 import useSchoolSettings from "../../hooks/useSchoolSettings";
 import { UserRound, KeyRound, CheckCircle2, AlertTriangle, Camera, IdCard } from "lucide-react";
 import { Screen, PageHeader, Panel, Badge, Button } from "../../components/dashboard/DashboardKit";
@@ -92,6 +93,7 @@ export default function TeacherProfile() {
       const updatedUser = { ...user, photoUrl: res.data.photoUrl };
       setUser(updatedUser);
       localStorage.setItem("user", JSON.stringify(updatedUser));
+      setMyPhoto(res.data.photoUrl); // update 32: the sidebar / top-bar avatar changes at once
       setPhotoTone("success");
       setPhotoMsg("Profile photo updated.");
     } catch (err) {

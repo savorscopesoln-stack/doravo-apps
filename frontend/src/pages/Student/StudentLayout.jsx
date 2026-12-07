@@ -4,7 +4,6 @@ import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import PageFallback from "../../components/PageFallback";
 import FeeLockGate from "../../components/fees/FeeLockGate";
 import { usePortalPageAccess } from "../../hooks/usePortalPageAccess";
-import { clearApiCache } from "../../api";
 import useUnreadNotifications from "../../hooks/useUnreadNotifications";
 import {
   LayoutDashboard, UserRound, Bell, BarChart3, FileText, MonitorCheck,
@@ -15,8 +14,8 @@ import useLmsLicence from "../../hooks/useLmsLicence";
 import NotInPlanPage from "../../components/NotInPlanPage";
 import { visibleHubs } from "../../moduleHubs";
 import useHubShell from "../../hooks/useHubShell";
-import { wipeOfflineDeviceData } from "../../utils/lmsOfflineWipe";
 import { AppShell } from "../../components/dashboard/DashboardKit";
+import { signOut } from "../../utils/signOut";
 
 // Exported: the admin Portal Pages screen reads this same registry,
 // so a page added here becomes controllable there automatically.
@@ -95,13 +94,7 @@ export default function StudentLayout() {
     return location.pathname.startsWith(path);
   };
 
-  const logout = () => {
-    wipeOfflineDeviceData();
-    clearApiCache();
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    window.location.href = "/login";
-  };
+  const logout = () => signOut(); // update 31: clears everything of this person; Back then shows the landing page
 
   const currentName =
     NAV_GROUPS.flatMap((g) => g.items).find((i) => isActivePath(i.path))?.name || "Dashboard";

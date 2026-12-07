@@ -9,7 +9,7 @@ import { prefetchAfterLogin } from "../utils/routePrefetch";
 import { passkeysAvailable, signInWithPasskey } from "../utils/passkey";
 import { PasswordField, Button, ThemeToggle, useDashboardStyles } from "../components/dashboard/DashboardKit";
 import LoginShowcase from "../components/auth/LoginShowcase";
-import { clearSignedInData } from "../utils/deviceKeep";
+import { signOut } from "../utils/signOut";
 
 /*
   Hero photo: a PUBLIC path (not a static import) so a missing file
@@ -113,8 +113,7 @@ export default function Login() {
 
   /* ================= LOGOUT (unchanged) ================= */
   const logout = () => {
-    clearSignedInData(); // keeps the device's exam-mode schedule and offline key (utils/deviceKeep.js)
-    navigate("/login", { replace: true });
+    signOut(); // update 31: one sign-out for every role (utils/signOut.js)
   };
 
   /* ================= LOGIN =================

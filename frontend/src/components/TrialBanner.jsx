@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { Clock, Lock, LogOut } from "lucide-react";
 import API from "../api";
-import { clearSignedInData } from "../utils/deviceKeep";
+import { signOut as signOutEverywhere } from "../utils/signOut";
 
 /* Trial-period countdown for the institution's own staff.
 
@@ -157,10 +157,7 @@ export default function TrialBanner() {
   const { days, hours, minutes, seconds } = splitRemaining(msLeft);
   const urgent = !expired && msLeft < 3 * 86400 * 1000;
 
-  const signOut = () => {
-    try { clearSignedInData(); /* keeps the device's exam-mode schedule and offline key (utils/deviceKeep.js) */ } catch { /* ignore */ }
-    window.location.href = "/login";
-  };
+  const signOut = () => signOutEverywhere(); // update 31: one sign-out for every role (utils/signOut.js)
 
   if (locked) {
     // portalled to <body>, outside #root, so the greying/inert on #root doesn't apply to the message itself

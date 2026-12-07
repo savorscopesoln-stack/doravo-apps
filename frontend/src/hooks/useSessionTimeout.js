@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { isLoggedIn } from "../utils/auth";
 import { clearApiCache } from "../api";
 import { isLongSessionUser, isStandalone, sessionLapsed } from "../utils/appSession";
+import { signOut } from "../utils/signOut";
 
 /* =========================================================
    SESSION TIMEOUT
@@ -59,10 +60,8 @@ export default function useSessionTimeout() {
     };
 
     const forceLogout = (reason) => {
-      clearSessionKeys();
-      if (window.location.pathname !== "/login") {
-        navigate(`/login?expired=${reason}`, { replace: true });
-      }
+      if (window.location.pathname === "/login") { clearSessionKeys(); return; }
+      signOut({ reason }); // update 31: the idle / 24-hour sign-out clears everything too, and Back cannot show the pages
     };
 
     const markActivity = () => {

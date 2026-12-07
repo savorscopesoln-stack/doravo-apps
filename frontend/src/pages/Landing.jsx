@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ChatAssistant, { WaIcon } from "../components/ChatAssistant";
 import { SITE } from "../config/site";
@@ -11,6 +11,7 @@ import {
   ROLES, TRUST, HOW, PLANS, PLAN_NOTE, FAQ_GROUPS, TITLE, DESC, buildJsonLd, PHONE_APP,
   APP_DOWNLOADS, APP_VERSION, APPS_INTRO, APPS_NOTE,
 } from "../config/landingContent";
+import { fetchAppRelease } from "../utils/appUpdate";
 
 /* =========================================================
    LANDING (v4)
@@ -38,6 +39,13 @@ const slugId = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-
 
 export default function Landing() {
   const [view, setView] = useState("exam");
+  // 1.3.0: the download cards show the versions on GitHub right now (APP_VERSION until it answers, or if it can't)
+  const [release, setRelease] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetchAppRelease().then((r) => { if (live && r) setRelease(r); });
+    return () => { live = false; };
+  }, []);
   const rootRef = useRef(null);
   usePublicPage(rootRef, META);
 
@@ -317,7 +325,9 @@ export default function Landing() {
                     <span className="ico sm" aria-hidden="true"><Icon name={d.icon} size={20} /></span>
                     <div><p className="dl-plat">{d.platform}</p><h3 id={`dl-${d.id}`}>{d.title}</h3></div>
                   </div>
-                  <p className="dl-meta">Version {APP_VERSION} · {d.size} · <span>{d.needs}</span></p>
+                  <p className="dl-meta" title={release ? "The newest version on GitHub" : undefined}>
+                    Version {(release && release.apps[d.id] && release.apps[d.id].version) || APP_VERSION} · {(release && release.apps[d.id] && release.apps[d.id].size) || d.size} · <span>{d.needs}</span>
+                  </p>
                   <a className="btn btn-maroon" href={d.href} {...(d.href.startsWith("/") ? { download: d.file } : { rel: "noopener" })}>
                     <Icon name="download" size={19} /> {d.button}
                   </a>
