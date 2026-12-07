@@ -13,6 +13,7 @@ const path = require("path");
 const fs = require("fs");
 const { startUpdates, checkForUpdatesNow } = require("./updater");   // update 30: in-app updates
 const winState = require("./window-state");                          // 1.3.0
+const notifier = require("./notifier");                              // 1.4.0: school notifications + taskbar counter
 
 // DORAVO_START_URL: developers only (a local test server); the installed app always opens the real site.
 const START_URL = (!app.isPackaged && process.env.DORAVO_START_URL) || "https://www.doravocore.co.ke/login?source=app";
@@ -20,7 +21,7 @@ const SITE = "doravocore.co.ke";
 const VERSION = app.getVersion();
 const UA_TAG = ` DoravoApp/${VERSION} (Windows)`;
 
-/** "wait" until the Doravo page has drawn something; then the page's theme ("light" / "dark"). Same test as Android. */
+/** "wait" until the Doravo page has drawn AND its data has arrived (1.4.0, window.__doravoSettled); then the page's theme ("light" / "dark"). Same test as Android. */
 const READY_JS = `(function(){try{
   if(location.protocol==='file:')return document.readyState==='loading'?'wait':'light';
   if(!document.body||location.href==='about:blank')return 'wait';
@@ -30,7 +31,10 @@ const READY_JS = `(function(){try{
   if(document.getElementById('dv-boot'))return 'wait';
   var c=r.children,has=false;for(var i=0;i<c.length;i++){var t=c[i].tagName;if(t!=='SCRIPT'&&t!=='NOSCRIPT'&&t!=='TEMPLATE'&&t!=='STYLE')has=true;}
   if(!has)return 'wait';
-  return (r.innerText||'').trim().length>0||r.querySelector('img,svg,canvas,video')?th:'wait';
+  if(!((r.innerText||'').trim().length>0||r.querySelector('img,svg,canvas,video')))return 'wait';
+  if(typeof window.__doravoSettled==='function'){if(!window.__dvSeenAt)window.__dvSeenAt=Date.now();
+    if(!window.__doravoSettled()&&Date.now()-window.__dvSeenAt<15000)return 'wait';}
+  return th;
 }catch(e){return 'wait'}})()`;
 
 app.setAppUserModelId("ke.co.doravocore.app"); // Windows notifications and taskbar grouping
@@ -121,8 +125,8 @@ if (!app.requestSingleInstanceLock()) {
       if (!up || site.isDestroyed()) return;
       site.executeJavaScript(READY_JS).then((r) => {
         if (r === "light" || r === "dark") ready(r);
-        else poll = setTimeout(check, 250);
-      }).catch(() => { poll = setTimeout(check, 250); });
+        else poll = setTimeout(check, 350);   // 1.4.0: was 250 ms
+      }).catch(() => { poll = setTimeout(check, 350); });
     };
     const ready = (t) => {
       if (!up) return;
@@ -234,7 +238,8 @@ if (!app.requestSingleInstanceLock()) {
           action: "allow",
           overrideBrowserWindowOptions: {
             width: 1000, height: 760, autoHideMenuBar: true, icon: path.join(__dirname, "icon.png"),
-            webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: true },
+            // 1.4.0 (lag): print views, letters and PDFs are read, not typed in: no spell checker there
+            webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: false },
           },
         };
       }
@@ -348,7 +353,8 @@ if (!app.requestSingleInstanceLock()) {
       ...b, minWidth: winState.MIN.width, minHeight: winState.MIN.height,
       title: "Doravo Core", backgroundColor: theme() === "dark" ? "#0F1115" : "#F8FAFC", show: false, autoHideMenuBar: false,
       icon: path.join(__dirname, "icon.png"),
-      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: true },
+      // 1.4.0: site-preload.js gives Doravo pages window.DoravoDesktop (sign-in/out, notifications, counter)
+      webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, plugins: true, spellcheck: true, preload: path.join(__dirname, "site-preload.js") },
     });
     nativeTheme.themeSource = theme();
     if (st.maximized) win.maximize();
@@ -364,8 +370,40 @@ if (!app.requestSingleInstanceLock()) {
     win.webContents.on("before-input-event", (e, input) => {
       if (input.type === "keyDown" && input.key === "Escape" && win.__dvFindOn) { e.preventDefault(); closeFind(win); }
     });
+    win.webContents.on("did-finish-load", () => {
+      // 1.4.0: signed out — once the sign-in page is open it becomes page one (Back cannot reach the last person's pages)
+      if (clearHistoryAfterLoad && win && !win.isDestroyed() && isDoravo(win.webContents.getURL())) { clearHistoryAfterLoad = false; clearHistory(win.webContents); }
+    });
     win.show();            // at once: the loading screen is local, so the window is never blank
+    wakeServer();
     win.loadURL(START_URL);
+  };
+
+  // ---------------------------------------------------------------- 1.4.0: what the website tells the app
+  let clearHistoryAfterLoad = false;
+  const clearHistory = (wc) => { try { wc.navigationHistory.clear(); } catch { try { wc.clearHistory(); } catch { /* old Electron */ } } };
+  // A sleeping school server (free hosting) wakes while the loading screen shows.
+  const wakeServer = () => {
+    const api = readState().api;
+    if (notifier._core.validApi(api)) fetch(`${api}/health`, { signal: AbortSignal.timeout(30000) }).catch(() => {});
+  };
+  const fromSite = (e) => win && !win.isDestroyed() && e.sender === win.webContents && isDoravo(e.sender.getURL());
+  ipcMain.on("doravo-site-version", (e) => { e.returnValue = VERSION; });
+  ipcMain.on("doravo-site", (e, m) => {
+    if (!fromSite(e) || !m || typeof m.kind !== "string") return;
+    const wc = win.webContents;
+    if (m.kind === "signedIn") clearHistory(wc);                                   // this page is page one
+    else if (m.kind === "signedOut") { notifier.stop(); clearHistory(wc); clearHistoryAfterLoad = true; }
+    else if (m.kind === "badge") notifier.pageCount(m.count);
+    else if (m.kind === "apiBase" && notifier._core.validApi(m.api)) {
+      try { if (readState().api !== m.api) fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), api: m.api })); } catch { /* ignore */ }
+    } else if (m.kind === "notifications") notifier.start(m.token, m.api, m.path);
+  });
+  const openPage = (p) => {
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show(); win.focus();
+    win.loadURL(`https://www.${SITE}${notifier._core.safePath(p)}`);
   };
 
   // Help > Check for updates (1.3.0)
@@ -427,11 +465,13 @@ if (!app.requestSingleInstanceLock()) {
     if (win.isMinimized()) win.restore();
     win.focus();
   });
+  app.on("browser-window-focus", (_e, w) => { if (w === win) w.flashFrame(false); });
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(menu);
     setUpSession(session.defaultSession);
     createWindow();
+    notifier.init(() => win, openPage);   // 1.4.0
     startUpdates();
   });
 

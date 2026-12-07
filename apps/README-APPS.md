@@ -8,6 +8,8 @@ The site recognises the apps by ` DoravoApp/<version> (Android)` / ` (Windows)` 
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.4.0 (Android versionCode 5) | December 2026 (website update 31) | Phone / computer notifications with a counter on the app icon / taskbar (no Firebase: the apps ask `GET /api/app-devices/feed` with a device token), sign-in and sign-out empty the Back list, less lag (no offscreen pre-raster, bridge sent once per page, fewer cookie writes, top-bar shine only while loading), our photo faint behind the loading screen, and the loading screen waits until the page's data has arrived. See `CHANGES-1.4.0.md`. |
+| 1.3.0 (Android versionCode 4) | December 2026 | Native polish: pull-to-refresh, bottom messages with actions, haptics, bars that follow the page colour and theme, sliding print window with predictive Back, link menu, full-screen video, offline/back-online notices, new offline page, animated update screen (Android); find in page, window kept on screen, zoom remembered, theme-aware title bar, taskbar download progress, mouse back/forward, Check for updates, shortcuts (Windows). See `CHANGES-1.3.0.md`. |
 | 1.2.0 (Android versionCode 3) | December 2026 (update 30) | In-app updater: new versions download in the background and install when the app is closed (Android: after leaving it). Downloads moved from Drive to GitHub Releases. |
 | 1.1.0 (Android versionCode 2) | December 2026 (update 28) | Loading screen instead of a blank window while the site loads; thin progress bar for later full page loads; the page theme (light or dark) is remembered for the next start. |
 | 1.0.0 (versionCode 1) | December 2026 (update 25) | First release. |
@@ -16,11 +18,20 @@ The site recognises the apps by ` DoravoApp/<version> (Android)` / ` (Windows)` 
 
 Both apps show the same loading screen as the website (`frontend/index.html`, `#dv-boot`): the Doravo mark breathing inside two turning rings with an orbiting dot, changing status lines, a progress bar, and after 6 s a "Slow connection" line with a **While you wait** tips card that changes every 5.5 s. A **Try again** button appears after 35 s. The words and tips are the same in all three places; if you change them, change them in `index.html`, `LoaderView.java` and `windows/app/loading.html`.
 
-The loading screen goes away when the page has really drawn something, not when the network says "finished". Both apps run the same check (`READY_JS` in `MainActivity.java` and `main.js`) every 250 ms: the website's own loading screen has gone and `#root` holds visible content. The offline page counts as drawn. The check also reads the page's theme, which is saved so the next start opens in the same colours.
+The loading screen goes away when the page has really drawn something, not when the network says "finished". Both apps run the same check (`READY_JS` in `MainActivity.java` and `main.js`) every 350 ms (250 ms before 1.4.0): the website's own loading screen has gone, `#root` holds visible content and, from 1.4.0, `window.__doravoSettled()` says the page's data has arrived (at most 15 s more). The offline page counts as drawn. The check also reads the page's theme, which is saved so the next start opens in the same colours.
 
 - **Android:** `LoaderView.java` draws everything on a Canvas, so it shows from the first frame, before the WebView is ready. The bar follows the WebView's real progress and creeps on its own when the page is quiet. `TopProgress.java` is the 3 dp bar for later full page loads. The window background is now `#F8FAFC` (`doravo_loading`), so there is no white or maroon flash. Also new: `LOAD_DEFAULT` cache mode, `setOffscreenPreRaster(true)` and an important renderer priority.
 - **Windows:** the window now opens at once with `app/loading.html` in a `WebContentsView` over the site, which loads underneath. `main.js` reports progress (10 % started, 45 % answered, 75 % built) and removes the overlay when the page has drawn. `app/topbar.html` is a 3 px strip for later full page loads (`did-start-loading` / `did-stop-loading`). **Try again** on the overlay changes its URL hash, and `main.js` then reloads the site.
 - **Testing on a slow line:** `proj/tools/slowserve/serve.py` serves the website's `dist/` and holds every JS file back for `DELAY` seconds (`DELAY=12 python3 serve.py 5190`). The Windows app can be pointed at it while developing: `DORAVO_START_URL=http://localhost:5190/login?source=app npx electron .`. This works only when the app is not packaged; the installed app always opens the real site.
+
+### Native polish (1.3.0)
+
+Full list and file map: `CHANGES-1.3.0.md`. In short:
+
+- **Android:** new views `Ui.java` (palette, ripples, Material motion curves, haptics), `Spinner.java`, `Snack.java` (replaces every Toast), `PullRefresh.java`, `Sheet.java`. `MainActivity` paints the status and navigation bars from the page's `<meta name="theme-color">` and `data-theme` (reported by `doravo-bridge.js` through `DoravoNative.chrome`), so on Android 15+ the root `Shell` draws the strips behind the bars. Pull-to-refresh starts only when the page says so on each touch (`DoravoNative.pullable`, see the bridge): not in a scrolled element, not with a dialog open, not after typing on the page, never on exam pages (`Updater.busyUrl`). `navigator.vibrate` becomes `DoravoNative.haptic`.
+- **Windows:** `app/window-state.js` (window place and zoom, tested), `app/find.html` + `app/find-preload.js` (Ctrl+F; IPC `doravo-find`, `doravo-find-close`), theme changes reported from the page through a console marker (`__doravo_theme:`), `checkForUpdatesNow()` in `updater.js` for Help > Check for updates.
+- **Both:** the offline pages are written by `tools/make_offline.py` (one design, two apps); they count down and try again by themselves, and Windows retries the address that failed (`offline.html?url=`).
+- **Release notes:** `release/publish.mjs` now ends every release's notes with `App versions: Android x, Windows y.`; the website's landing page reads the versions from the newest release (`frontend/src/utils/appUpdate.js`, `appsFromRelease`).
 
 ## In-app updates (1.2.0, update 30)
 
@@ -40,17 +51,21 @@ Code: `android/src/ke/co/doravocore/app/Updater.java`, `UpdateJob.java`, `Update
 
 ### Publishing a new version
 
-1. Raise the version: `android/app.properties` (`versionCode` +1 **and** `versionName`) and/or `windows/package.json` (`version`). The release tag is `v<highest version>`. An app whose version did not change is carried over from the previous release.
-2. Build: `bash android/build.sh` and, in `windows/`, `npm run dist`.
-3. Check: `node release/publish.mjs --dry-run` writes everything to `release/out/` (manifests, `SHA256SUMS.txt`) without uploading.
-4. Publish: `GITHUB_TOKEN=<token> node release/publish.mjs --notes "What changed"`. The token is a fine-grained GitHub token for `doravo-apps` with **Contents: read and write**. The script makes a draft release, uploads every file, then publishes it as *latest*. It refuses to reuse a tag or to publish an Android build whose versionCode was not raised.
-   - First release into an empty repository: add `--init` (it creates the first commit with a README), or push the project first.
-   - `--replace` deletes and re-creates a release with the same tag (only for a broken upload).
-5. Within 3 hours every open app has it; it installs the next time the user leaves or closes the app.
+**Automatic (normal way).** Raise the version and push to `main`:
 
-**Or let GitHub build it:** `.github/workflows/apps-release.yml` (at the root of the repository, next to `frontend/`, `backend/` and `apps/`) builds the APK on Linux and both Windows files on Windows, checks the APK is signed with the Doravo key, and runs the same `publish.mjs`. Run it from **Actions › Release the apps › Run workflow**. One-time setup is at the top of that file: three secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`) and *Read and write* workflow permissions. Never commit `android/keys/`: the repository is public (the root `.gitignore` excludes it).
+- `apps/android/app.properties`: `versionCode` +1 **and** `versionName` (for example 3 → 4 and 1.2.0 → 1.2.1);
+- `apps/windows/package.json`: `version` (for example 1.2.0 → 1.2.1).
 
-**Tests:** `node release/test/publish.test.mjs` (fake GitHub, 8), `cd windows && npm test` (5), `cd android && java test/UpdaterRulesTest.java` (8), `python3 android/test/bridge_test.py` (9).
+The push starts `.github/workflows/apps-release.yml`. Its first job (`apps/release/what-to-build.mjs`) compares those versions with the latest GitHub release and builds **only the app whose version went up**; the other app is copied from the previous release. Then `publish.mjs` publishes the release `v<highest version>`. Within 3 hours every open app has it, and it installs the next time the user leaves or closes the app.
+
+- Pushes that change only `frontend/` or `backend/` never start a release, and need none: the apps show the live site. Deploy the website as usual.
+- A push that edits those two files without raising a version runs the check and stops with "Nothing to release".
+- The workflow can also be started by hand: **Actions › Release the apps › Run workflow**.
+- One-time setup is at the top of the workflow file: three secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`) and *Read and write* workflow permissions. Never commit `android/keys/`: the repository is public (the root `.gitignore` excludes it).
+
+**From your own computer (fallback).** Build (`bash android/build.sh`; in `windows/`, `npm run dist`), check with `node release/publish.mjs --dry-run` (writes everything to `release/out/` without uploading), then `GITHUB_TOKEN=<token> node release/publish.mjs --notes "What changed"`. The token is a fine-grained GitHub token for `doravo-apps` with **Contents: read and write**. The script makes a draft release, uploads every file and publishes it as *latest*; it refuses to reuse a tag or to publish an Android build whose versionCode was not raised. `--replace` re-creates a release with the same tag (only for a broken upload).
+
+**Tests:** `node release/test/publish.test.mjs` (fake GitHub, 8), `node release/test/what-to-build.test.mjs` (5), `cd windows && npm test` (5 + 6 window-state + 9 notify-core), `cd android && java test/UpdaterRulesTest.java` (6, plus 1 that needs a dry run), `cd android && java test/NotifierRulesTest.java` (5), `python3 android/test/bridge_test.py` (16, including the 1.3.0 pull/colour/haptic reports).
 
 ## Android (`android/`)
 

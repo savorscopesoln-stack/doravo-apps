@@ -82,24 +82,26 @@
     var t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) dirtyAt = location.href;
   }, true);
+  // 1.4.0 (lag): the cheap checks first; the dialog search (which makes the browser measure the page) only when
+  // everything else allows a pull.
   function pullable(target) {
     if ((window.scrollY || document.documentElement.scrollTop || 0) > 0) return false;
     if (dirtyAt && dirtyAt === location.href) return false;
-    var dlg = document.querySelectorAll("[aria-modal='true'],dialog[open],[role='dialog'],[role='alertdialog']");
-    for (var i = 0; i < dlg.length; i++) if (dlg[i].getClientRects().length) return false;   // a dialog on screen
-    for (var el = target; el && el.nodeType === 1 && el !== document.documentElement; el = el.parentElement) {
+    for (var el = target, depth = 0; el && el.nodeType === 1 && el !== document.documentElement && depth < 40; el = el.parentElement, depth++) {
       if (el.scrollTop > 0) return false;
       if (el.hasAttribute && el.hasAttribute("data-no-pull")) return false;
       var tag = el.tagName;
       if (tag === "CANVAS" || tag === "VIDEO" || tag === "IFRAME" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
     }
+    var dlg = document.querySelectorAll("[aria-modal='true'],dialog[open],[role='dialog'],[role='alertdialog']");
+    for (var i = 0; i < dlg.length; i++) if (dlg[i].getClientRects().length) return false;   // a dialog on screen
     return true;
   }
   if (N.pullable) {
     document.addEventListener("touchstart", function (e) {
       var ok = false;
       try { ok = e.touches.length === 1 && pullable(e.target); } catch (err) { ok = false; }
-      N.pullable(ok);
+      N.pullable(ok);   // every touch: the app forgets the answer when a finger goes down
     }, { capture: true, passive: true });
   }
 
@@ -115,9 +117,17 @@
     };
     var watchChrome = function () {
       try {
+        // 1.4.0 (lag): no longer every change inside <head> (styles and scripts come and go on each screen);
+        // only the theme attribute, tags added to / removed from <head>, and the theme-color tag itself.
         var mo = new MutationObserver(reportChrome);
-        mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
-        if (document.head) mo.observe(document.head, { subtree: true, childList: true, attributes: true, attributeFilter: ["content"] });
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        var metaSeen = null;
+        var watchMeta = function () {
+          var m = document.querySelector("meta[name='theme-color']");
+          if (m && m !== metaSeen) { metaSeen = m; mo.observe(m, { attributes: true, attributeFilter: ["content"] }); }
+        };
+        if (document.head) new MutationObserver(function () { watchMeta(); reportChrome(); }).observe(document.head, { childList: true });
+        watchMeta();
       } catch (err) { /* old WebView */ }
       reportChrome();
     };

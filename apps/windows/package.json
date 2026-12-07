@@ -1,7 +1,7 @@
 {
   "name": "doravo-core",
   "productName": "Doravo Core",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Doravo Core school management system for Windows",
   "author": "Doravo <info@doravocore.co.ke>",
   "homepage": "https://www.doravocore.co.ke",
@@ -11,7 +11,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis portable --x64 --publish never",
-    "test": "node test/update-core.test.js && node test/window-state.test.js"
+    "test": "node test/update-core.test.js && node test/window-state.test.js && node test/notify-core.test.js"
   },
   "build": {
     "appId": "ke.co.doravocore.app",

@@ -93,6 +93,9 @@ public class LoaderView extends FrameLayout {
         final TextPaint smallBold = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         final RectF r = new RectF();
         Bitmap mark; Rect markSrc;
+        // 1.4.0: our photo, faint, behind the Doravo mark and the spinner (res/drawable-nodpi/loading_photo.jpg: inside the app)
+        Bitmap photo; final Rect photoSrc = new Rect(); final RectF photoDst = new RectF();
+        final Paint photoPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); int photoAlpha;
         float shownProgress = 6f, creep = 6f;
         long started = SystemClock.uptimeMillis(), lastFrame = 0;
         int msgIndex = 0; long msgAt = started; String msgShown = MSG[0], msgNext = null;
@@ -134,6 +137,14 @@ public class LoaderView extends FrameLayout {
                 }
             } catch (Throwable e) { mark = null; }
             if (dark) markPaint.setColorFilter(new PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN));
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.RGB_565;   // half the memory; it is shown faint anyway
+                int screen = Math.max(c.getResources().getDisplayMetrics().widthPixels, c.getResources().getDisplayMetrics().heightPixels);
+                o.inSampleSize = screen < 900 ? 2 : 1;
+                photo = BitmapFactory.decodeResource(c.getResources(), R.drawable.loading_photo, o);
+            } catch (Throwable e) { photo = null; }
+            photoAlpha = dark ? 22 : 30;   // about 9 % / 12 %
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }
 
@@ -157,6 +168,14 @@ public class LoaderView extends FrameLayout {
         protected void onSizeChanged(int w, int h, int ow, int oh) {
             float cx = w / 2f, cy = h * 0.40f;
             glowPaint.setShader(new RadialGradient(cx, cy, Math.max(1f, Math.min(w, h) * 0.46f), glow, Color.TRANSPARENT, Shader.TileMode.CLAMP));
+            if (photo != null && w > 0 && h > 0) {   // fill the screen, keep the face in view (crop from the top fifth)
+                int pw = photo.getWidth(), ph = photo.getHeight();
+                float scale = Math.max(w / (float) pw, h / (float) ph);
+                int sw = Math.round(w / scale), sh = Math.round(h / scale);
+                int sx = (pw - sw) / 2, sy = Math.round((ph - sh) * 0.22f);
+                photoSrc.set(sx, sy, sx + sw, sy + sh);
+                photoDst.set(0, 0, w, h);
+            }
         }
 
         @Override
@@ -185,6 +204,10 @@ public class LoaderView extends FrameLayout {
 
             // background and glow
             c.drawColor(bg);
+            if (photo != null && !photoSrc.isEmpty()) {
+                photoPaint.setAlpha(Math.round(photoAlpha * Math.min(1f, (now - t0) / 900f)));   // fades in
+                c.drawBitmap(photo, photoSrc, photoDst, photoPaint);
+            }
             c.drawRect(0, 0, w, h, glowPaint);
 
             // halo

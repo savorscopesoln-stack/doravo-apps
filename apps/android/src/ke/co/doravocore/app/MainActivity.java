@@ -24,6 +24,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
 import android.provider.MediaStore;
@@ -86,6 +87,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA_PICK = 22;
     private static final int REQ_LOCATION = 23;
     private static final int REQ_STORAGE = 24;
+    private static final int REQ_NOTIFY = 25;
 
     private Shell root;
     private WebView web;
@@ -112,6 +114,10 @@ public class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String bridgeJs = "";
     private volatile boolean trusted = false;   // the main page is a Doravo page (or the offline page)
+    // 1.4.0 (lag): the bridge is put on each page ONCE (it used to be re-sent on every progress step)
+    private final java.util.WeakHashMap<WebView, Boolean> bridged = new java.util.WeakHashMap<WebView, Boolean>();
+    private long cookiesFlushedAt = 0;
+    private boolean clearHistoryAfterLoad = false;   // 1.4.0: signed out, the sign-in page becomes page one
 
     private ValueCallback<Uri[]> fileCallback;
     private WebChromeClient.FileChooserParams fileParams;
@@ -150,7 +156,11 @@ public class MainActivity extends Activity {
         + "if(document.getElementById('dv-boot'))return 'wait';"
         + "var c=r.children,has=false;for(var i=0;i<c.length;i++){var t=c[i].tagName;if(t!=='SCRIPT'&&t!=='NOSCRIPT'&&t!=='TEMPLATE'&&t!=='STYLE')has=true;}"
         + "if(!has)return 'wait';"
-        + "return (r.innerText||'').trim().length>0||r.querySelector('img,svg,canvas,video')?th:'wait';"
+        + "if(!((r.innerText||'').trim().length>0||r.querySelector('img,svg,canvas,video')))return 'wait';"
+        // 1.4.0: and the page's data has arrived (the site says so); never more than 15 s after it first drew
+        + "if(typeof window.__doravoSettled==='function'){if(!window.__dvSeenAt)window.__dvSeenAt=Date.now();"
+        + "if(!window.__doravoSettled()&&Date.now()-window.__dvSeenAt<15000)return 'wait';}"
+        + "return th;"
         + "}catch(e){return 'wait'}})()";
 
     // ------------------------------------------------------------------ lifecycle
@@ -197,6 +207,7 @@ public class MainActivity extends Activity {
 
         current = new java.lang.ref.WeakReference<MainActivity>(this);
         ui.postDelayed(new Runnable() { public void run() { Updater.check(MainActivity.this, true); } }, 8000);
+        wakeServer();
     }
 
     // ------------------------------------------------------------------ in-app updates (update 30)
@@ -208,11 +219,13 @@ public class MainActivity extends Activity {
         current = new java.lang.ref.WeakReference<MainActivity>(this);
         Updater.cancelInstall(this);
         showUpdateGate();
+        if (Notifier.active(this)) Notifier.pollSoon(this);   // 1.4.0: new school notifications as soon as the app is opened
     }
 
     @Override
     protected void onStop() {
         foreground = false;
+        CookieManager.getInstance().flush();   // 1.4.0: the sign-in is saved when the app is left
         if (!isChangingConfigurations()) Updater.scheduleInstall(this);
         super.onStop();
     }
@@ -361,7 +374,7 @@ public class MainActivity extends Activity {
     private void startReadyPoll() {
         if (polling || loader == null) return;
         polling = true;
-        ui.postDelayed(readyPoll, 250);
+        ui.postDelayed(readyPoll, 350);
     }
 
     private final Runnable readyPoll = new Runnable() {
@@ -375,7 +388,7 @@ public class MainActivity extends Activity {
                     }
                 });
             } catch (Exception ignored) { }
-            if (loader != null) ui.postDelayed(this, 250);
+            if (loader != null) ui.postDelayed(this, 350);   // 1.4.0: was 250 ms
             else polling = false;
         }
     };
@@ -608,7 +621,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);       // use the browser cache and the site's saved app files
         if (!popup) {
-            s.setOffscreenPreRaster(true);              // draw the page before it scrolls into view: smoother, quicker screens
+            // 1.4.0 (lag): no setOffscreenPreRaster any more. Drawing the whole page ahead used a lot of memory and
+            // made scrolling and typing stutter on 2 GB phones.
             if (Build.VERSION.SDK_INT >= 26) v.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         }
         s.setAllowContentAccess(false);
@@ -623,7 +637,9 @@ public class MainActivity extends Activity {
     }
 
     private void injectBridge(WebView v) {
-        if (!bridgeJs.isEmpty()) v.evaluateJavascript(bridgeJs, null);
+        if (bridgeJs.isEmpty() || Boolean.TRUE.equals(bridged.get(v))) return;
+        bridged.put(v, Boolean.TRUE);
+        v.evaluateJavascript(bridgeJs, null);
     }
 
     static boolean isDoravo(Uri u) {
@@ -669,13 +685,17 @@ public class MainActivity extends Activity {
             } else if (view == popupWeb && popupBar != null) {
                 popupBar.start();
             }
+            bridged.remove(view);   // a new document: it needs the bridge again
             injectBridge(view);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            bridged.remove(view);   // once more when the page has finished (the early copy may have landed on the old document)
             injectBridge(view);
-            CookieManager.getInstance().flush();
+            long now = SystemClock.uptimeMillis();   // 1.4.0 (lag): writing cookies to storage at most every 30 s (and when the app is left)
+            if (now - cookiesFlushedAt > 30000) { cookiesFlushedAt = now; CookieManager.getInstance().flush(); }
+            if (view == web && clearHistoryAfterLoad && url != null && !url.startsWith("file:")) { clearHistoryAfterLoad = false; web.clearHistory(); }
             if (view == web) {
                 topBar.done();
                 if (pull.isRefreshing()) { ui.removeCallbacks(stopRefresh); ui.postDelayed(stopRefresh, 250); }
@@ -705,7 +725,7 @@ public class MainActivity extends Activity {
     private class Chrome extends WebChromeClient {
         @Override
         public void onProgressChanged(WebView view, int progress) {
-            if (progress >= 40) injectBridge(view);
+            if (progress >= 40) injectBridge(view);   // once per page (see injectBridge)
             if (view == web) {
                 if (loader != null) loader.setProgress(progress);
                 else topBar.progress(progress);
@@ -1026,6 +1046,67 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() { return BuildInfo.VERSION; }
+
+        /* ---- 1.4.0: sign-in / sign-out, notifications, the icon counter --------------------------------- */
+
+        /** Signed in: this page is page one; Back cannot go to the pages before the sign-in. */
+        @JavascriptInterface
+        public void signedIn() {
+            if (!trusted) return;
+            ui.post(new Runnable() { public void run() { web.clearHistory(); updateBack(); } });
+        }
+
+        /** Signed out: forget the notification token, clear the notifications and the pages of this person. */
+        @JavascriptInterface
+        public void signedOut() {
+            if (!trusted) return;
+            Notifier.stop(MainActivity.this);
+            ui.post(new Runnable() { public void run() { clearHistoryAfterLoad = true; web.clearHistory(); updateBack(); } });
+        }
+
+        /** The page's unread count: the same number on the app icon (and 0 clears the phone's notices). */
+        @JavascriptInterface
+        public void badge(int count) {
+            if (!trusted) return;
+            Notifier.badge(MainActivity.this, Math.max(0, count));
+        }
+
+        /** Where the school server is: the app wakes it while it opens next time. */
+        @JavascriptInterface
+        public void apiBase(String api) {
+            if (!trusted || !Notifier.validApi(api)) return;
+            prefs.edit().putString("api", api.replaceAll("/+$", "")).apply();
+        }
+
+        /** Signed in: the device token for notifications on this phone and the page a tap opens. */
+        @JavascriptInterface
+        public void notifications(final String token, final String api, final String path) {
+            if (!trusted) return;
+            Notifier.start(MainActivity.this, token, api, path);
+            ui.post(new Runnable() { public void run() { askNotifyPermission(); } });
+        }
+    }
+
+    /** Android 13+: notifications need the person's yes. Asked once, after sign-in (never during an exam). */
+    private void askNotifyPermission() {
+        if (Build.VERSION.SDK_INT < 33 || granted("android.permission.POST_NOTIFICATIONS")) return;
+        if (prefs.getBoolean("notifyAsked", false) || Updater.busyUrl(web.getUrl())) return;
+        prefs.edit().putBoolean("notifyAsked", true).apply();
+        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIFY);
+    }
+
+    /** 1.4.0: a sleeping school server (free hosting) wakes while the app's loading screen shows. */
+    private void wakeServer() {
+        final String api = prefs.getString("api", "");
+        if (!Notifier.validApi(api)) return;
+        new Thread(new Runnable() { public void run() {
+            try {
+                java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(api + "/health").openConnection();
+                h.setConnectTimeout(15000); h.setReadTimeout(30000);
+                h.getResponseCode();
+                h.disconnect();
+            } catch (Exception ignored) { }
+        }}).start();
     }
 
     // ------------------------------------------------------------------ saving files
@@ -1286,6 +1367,10 @@ public class MainActivity extends Activity {
             case REQ_STORAGE:
                 if (pendingSave != null) writeAndOpen(pendingSave);
                 pendingSave = null;
+                break;
+            case REQ_NOTIFY:
+                if (ok) Notifier.pollSoon(this);
+                else snack.show("Notifications are off. Turn them on in Settings › Apps › Doravo Core › Notifications.", Snack.INFO);
                 break;
             default:
                 super.onRequestPermissionsResult(request, permissions, results);
