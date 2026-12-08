@@ -65,7 +65,7 @@ function StudentHelp() {
 
   if (state === "unlicensed") return <UpgradePrompt module="lms" />;
   return (
-    <LmsPage back={{ to: `/student/courses/${courseId}`, label: "Course" }} title="Ask for help" desc="Ask your teacher a question about this course. Only staff can see it." Icon={LifeBuoy}>
+    <LmsPage back={{ to: `/student/courses/${courseId}/learn`, label: "Course" }} title="Ask for help" desc="Ask your teacher a question about this course. Only staff can see it." Icon={LifeBuoy}>
       <Notice msg={msg} />
       {state === "ready" && lines.length > 0 && (
         <section aria-label="Office hours" className="lms-box" style={{ marginBottom: 12 }}>

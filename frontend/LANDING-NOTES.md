@@ -4,7 +4,7 @@
 | URL | Purpose |
 |---|---|
 | `/` | Home: definition, facts, 9 modules, how exams work, Kenya fit, comparison table, roles, security, plans, grouped FAQ (24) |
-| `/features/online-exams`, `/offline-exams`, `/report-cards`, `/school-fees`, `/lms`, `/attendance`, `/boarding`, `/student-elections`, `/practicum` | One page per module, each aimed at its own search ("online exam system Kenya", "school fees management system M-Pesa", ...) |
+| `/features/online-exams`, `/offline-exams`, `/report-cards`, `/school-fees`, `/lms`, `/attendance`, `/boarding`, `/student-elections`, `/practicum`, `/timetabling`, `/live-classes`, `/professional-documents`, `/marketplace` | One page per module, each aimed at its own search ("online exam system Kenya", "school fees management system M-Pesa", ...) |
 | `/plans` | Basic / Standard / Premium side by side plus a module-by-module table |
 
 All copy lives in `src/config/landingContent.js` (home) and `src/config/featurePages.js` (module pages and plans). Edit there; everything else (pages, schema, sitemap, llms files) is generated from them.
@@ -25,4 +25,7 @@ Organization, SoftwareApplication, WebPage with speakable selectors (the questio
 - App routes (/login, dashboards, exams) get `noindex` from `index.html`, so they never show in results.
 
 ## Claims
-Only shipped features are described. Not claimed: live classes, SCORM, plagiarism checks, voting per post. CBC/CBE and CBET report cards are claimed since the institution-type feature shipped; class positions are a per-institution option (on for TTC, off for CBE/CBET).
+Only shipped features are described (update 36 adds Professional documents and Marketplace pages; Live classes shipped in update 35). Not claimed: SCORM, plagiarism checks, voting per post. CBC/CBE and CBET report cards are claimed since the institution-type feature shipped; class positions are a per-institution option (on for TTC, off for CBE/CBET).
+
+## Apps and manual (update 36)
+The top line offers the real apps (APK on Android, installer on Windows) from GitHub Releases; the site no longer offers to install itself as a web app. The user manual is `public/downloads/Doravo-Core-User-Manual.pdf` (web edition: `MANUAL_JPEG_Q=62 MANUAL_MAX_W=1200`); replace it when the manual changes.

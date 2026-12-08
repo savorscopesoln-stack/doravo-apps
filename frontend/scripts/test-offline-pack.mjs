@@ -116,6 +116,8 @@ await test("install steps per platform (iPhone Safari / other iPhone browsers / 
   assert.equal(installPlatform("Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile"), "android");
   assert.equal(installPlatform("Mozilla/5.0 (Windows NT 10.0) Chrome/120"), "desktop");
   for (const k of Object.keys(INSTALL_STEPS)) assert.equal(INSTALL_STEPS[k].length, 2);
+  assert.deepEqual(Object.keys(INSTALL_STEPS).sort(), ["android", "in-app", "windows"]);
+  assert.ok(!/Add to Home Screen|Install app/i.test(JSON.stringify(INSTALL_STEPS)), "no more install-this-page steps");
 });
 
 await test("service worker v4: the manifest and app icons are cached, school data still never", () => {
@@ -160,29 +162,37 @@ await test("update 9: a sleeping / broken backend counts as unreachable; real re
   assert.equal(looksLikePage({ a: 1 }), false);
 });
 
-await test("update 10: one Install now button everywhere (Android: browser install box; iPhone, in-app, Android before the box: steps under the button)", () => {
+await test("update 36: the line offers the REAL apps (Android APK, Windows installer), never install-this-page", () => {
   const AND = "Mozilla/5.0 (Linux; Android 14; SM-A146P) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36";
   const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1";
   const IOS_CHROME = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 CriOS/131.0 Mobile/15E148 Safari/604.1";
   const WA = "Mozilla/5.0 (Linux; Android 13; wv) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 WhatsApp";
   const PC = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36";
+  const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/17.5 Safari/605.1.15";
+  const LINUX = "Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0 Safari/537.36";
   const student = { role: "student" };
-  assert.deepEqual(installBannerState({ ua: AND, path: "/login" }), { platform: "android", mode: "steps" });
-  assert.deepEqual(installBannerState({ ua: AND, path: "/", canPrompt: true }), { platform: "android", mode: "prompt" });
-  assert.deepEqual(installBannerState({ ua: IOS, path: "/student/timetable", user: student, longSession: true }), { platform: "ios-safari", mode: "steps" });
-  assert.deepEqual(installBannerState({ ua: IOS_CHROME, path: "/teacher", user: { role: "teacher" }, longSession: true }), { platform: "ios-other", mode: "steps" });
-  assert.deepEqual(installBannerState({ ua: WA, path: "/login" }), { platform: "in-app", mode: "steps" });
-  assert.equal(installBannerState({ ua: AND, path: "/login", standalone: true }), null); // opened from the home screen
+  assert.deepEqual(installBannerState({ ua: AND, path: "/login" }), { platform: "android", mode: "app", inAppViewer: false });
+  assert.deepEqual(installBannerState({ ua: AND, path: "/", canPrompt: true }), { platform: "android", mode: "app", inAppViewer: false }, "the browser's install box is never used");
+  assert.deepEqual(installBannerState({ ua: AND, path: "/student/timetable", user: student, longSession: true }), { platform: "android", mode: "app", inAppViewer: false });
+  assert.deepEqual(installBannerState({ ua: AND, path: "/login", standalone: true }), { platform: "android", mode: "app", inAppViewer: false }, "an old home-screen copy moves to the real app");
+  assert.deepEqual(installBannerState({ ua: WA, path: "/login" }), { platform: "android", mode: "app", inAppViewer: true });
+  assert.deepEqual(installBannerState({ ua: PC, path: "/login" }), { platform: "windows", mode: "app", inAppViewer: false });
+  assert.deepEqual(installBannerState({ ua: PC, path: "/" }), { platform: "windows", mode: "app", inAppViewer: false });
+  assert.equal(installBannerState({ ua: IOS, path: "/student/timetable", user: student, longSession: true }), null, "no iPhone app");
+  assert.equal(installBannerState({ ua: IOS_CHROME, path: "/login" }), null);
+  assert.equal(installBannerState({ ua: MAC, path: "/login" }), null);
+  assert.equal(installBannerState({ ua: LINUX, path: "/login" }), null);
+  assert.equal(installBannerState({ ua: `${AND} DoravoApp/1.5.0`, path: "/login" }), null, "inside the app");
+  assert.equal(installBannerState({ ua: `${PC} DoravoApp/1.5.0`, path: "/login" }), null);
   assert.equal(installBannerState({ ua: AND, path: "/login", hiddenUntil: Date.now() + 1000 }), null); // Not now
   assert.notEqual(installBannerState({ ua: AND, path: "/login", hiddenUntil: Date.now() - 1000 }), null); // Not now has run out
   assert.equal(installBannerState({ ua: AND, path: "/admin", user: { role: "admin" }, longSession: false }), null); // admin / finance
-  assert.equal(installBannerState({ ua: IOS, path: "/take-assessment/12", user: student, longSession: true }), null); // never in an exam
+  assert.equal(installBannerState({ ua: PC, path: "/take-assessment/12", user: student, longSession: true }), null); // never in an exam
   assert.equal(installBannerState({ ua: AND, path: "/r/abc" }), null); // report link
   assert.equal(installBannerState({ ua: AND, path: "/student" }), null); // signed out on an inner page
-  assert.equal(installBannerState({ ua: PC, path: "/login" }), null); // computers: only where the browser offers it
-  assert.deepEqual(installBannerState({ ua: PC, path: "/login", canPrompt: true }), { platform: "desktop", mode: "prompt" });
   assert.equal(installPlatform(WA), "in-app");
 });
+
 
 await test("update 25: the Doravo Core app for Android / Windows counts as installed (no install line, no open-in-browser advice)", async () => {
   const { isNativeApp } = await import("../src/utils/pwaInstall.js");
@@ -193,7 +203,7 @@ await test("update 25: the Doravo Core app for Android / Windows counts as insta
   assert.equal(isNativeApp(APP), true);
   assert.equal(isNativeApp(WIN), true);
   assert.equal(isNativeApp("Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile Safari/537.36"), false);
-  assert.deepEqual(installBannerState({ ua: "Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile Safari/537.36", path: "/login" }), { platform: "in-app", mode: "steps" });
+  assert.deepEqual(installBannerState({ ua: "Mozilla/5.0 (Linux; Android 14; wv) Chrome/131.0 Mobile Safari/537.36", path: "/login" }), { platform: "android", mode: "app", inAppViewer: true });
 });
 
 await test("update 30: apps older than 1.2.0 are asked to install the new version once; newer apps update themselves", async () => {

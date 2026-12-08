@@ -6,6 +6,7 @@ import {
 import API from "../../api";
 import { Screen, PageHeader, Panel, EmptyState, Skeleton, Button, Badge, Tabs, MetricStrip, ConfirmProvider, useConfirm } from "../dashboard/DashboardKit";
 import { downloadServerGet } from "../../utils/serverPdf";
+import LessonApproaches from "./LessonApproaches";
 import { plural, STATUS_TONE, STATUS_LABEL, listToText, textToList, parseOutline, toOutline, capacityNote, docTitle, fmtDate } from "./profDocsUtil";
 
 /* =========================================================================
@@ -419,13 +420,13 @@ function NewScheme({ meta, onCreated, onCancel }) {
           <Field label={meta.library ? "Design (KICD library or your school's own)" : "Your school's syllabus design"}>
             <select className="dc-select" value={designKey} onChange={(e) => loadDesign(e.target.value)}>
               <option value="">Choose…</option>
-              {library.map((d) => <option key={d.key} value={d.key}>{d.grade ? `Grade ${d.grade} · ` : d.level ? `${d.level} · ` : ""}{d.subject} ({d.origin === "school" ? "school" : "KICD"}, {d.lessons} lessons)</option>)}
+              {library.map((d) => <option key={d.key} value={d.key}>{d.grade ? `Grade ${d.grade} · ` : d.system === "dte" ? `DTE ${d.category ? `${d.category.toLowerCase()} · ` : "· "}` : d.level ? `${d.level} · ` : ""}{d.subject} ({d.origin === "school" ? "school" : "KICD"}, {d.lessons} {d.system === "dte" ? "hours" : "lessons"})</option>)}
             </select>
           </Field>
-          {library.length === 0 && <p className="pd-muted">No designs yet. {meta.library ? "" : "International, college and TVET schools add their own syllabus under Curriculum library; "}ask your head of department to add the design.</p>}
+          {library.length === 0 && <p className="pd-muted">No designs yet. {meta.library ? "" : "International and TVET institutions add their own syllabus under Curriculum library; "}ask your head of department to add the design.</p>}
           {design && (
             <>
-              <p className="pd-muted" style={{ marginTop: 8 }}>{design.edition}{design.lessonsPerWeek ? ` · ${design.lessonsPerWeek} lessons a week` : ""}. Tick the {w.subStrand.toLowerCase()}s for this {meta.termWord.toLowerCase()} in teaching order; change the lessons if your plan differs.</p>
+              <p className="pd-muted" style={{ marginTop: 8 }}>{design.edition}{design.lessonsPerWeek ? ` · ${design.lessonsPerWeek} ${design.system === "dte" ? "hours" : "lessons"} a week` : ""}. Tick the {w.subStrand.toLowerCase()}s for this {meta.termWord.toLowerCase()} in teaching order; change the lessons if your plan differs.</p>
               <div className="pd-actions" style={{ margin: "6px 0" }}>
                 <Button size="sm" onClick={() => { setChosen(new Set(allSubs)); setPreview(null); }}>Tick all</Button>
                 <Button size="sm" onClick={() => { setChosen(new Set()); setPreview(null); }}>Clear</Button>
@@ -439,7 +440,7 @@ function NewScheme({ meta, onCreated, onCancel }) {
                         <input type="checkbox" checked={chosen.has(String(sb.no))} onChange={() => toggle(String(sb.no))} aria-label={`${sb.no} ${sb.name}`} />
                         <span style={{ flex: 1 }}>{sb.no} {sb.name} <span className="pd-muted">· {sb.slo.length} outcomes</span></span>
                         <input type="number" className="dc-input" min={1} max={60} value={override[sb.no] ?? sb.lessons} onChange={(e) => { setPreview(null); setOverride((o) => ({ ...o, [sb.no]: Number(e.target.value) || 1 })); }} aria-label={`Lessons for ${sb.name}`} />
-                        <span className="pd-muted">lessons</span>
+                        <span className="pd-muted">{design.system === "dte" ? "hours" : "lessons"}</span>
                       </div>
                     ))}
                   </div>
@@ -622,7 +623,10 @@ function DocEditor({ meta, id, onClose, onOpen }) {
         {!canEdit && doc.status !== "draft" && meta.isTeacher && !canReview && <p className="pd-muted">{doc.status === "approved" ? "Approved documents are locked. Ask the reviewer to return it if it needs changes." : "With the reviewer. You can edit it again if it is returned."}</p>}
         {doc.kind === "scheme" && meta.isTeacher && !canReview && <div className="dc-inline" data-tone="info" style={{ marginBottom: 10 }}><NotebookPen size={15} /><span className="dc-inline-text">Press <b>Plan</b> on any {meta.format.words.lesson.toLowerCase()} to prepare its {meta.kinds.lesson_plan.toLowerCase()} — the outcomes, inquiry question and activities are filled in from this row.</span></div>}
         {doc.kind === "lesson_plan"
-          ? <LessonPlanForm meta={meta} plan={body} editable={canEdit} onChange={change} />
+          ? <>
+            {canEdit && <LessonApproaches meta={meta} doc={doc} plan={body} onApply={change} confirm={askConfirm} />}
+            <LessonPlanForm meta={meta} plan={body} editable={canEdit} onChange={change} />
+          </>
           : <SchemeTable meta={meta} kind={doc.kind} rows={Array.isArray(body) ? body : []} editable={canEdit} onChange={change} onLessonPlan={doc.kind === "scheme" && meta.isTeacher && !canReview ? makePlan : null} />}
       </Panel>
       <Panel title="Comments and review" Icon={MessageSquare}>
@@ -769,7 +773,7 @@ function LibraryView({ meta }) {
             <div className="pd-strand">{s.no} {s.name}</div>
             {s.subs.map((sb) => (
               <details key={sb.no} className="pd-comment">
-                <summary><b>{sb.no} {sb.name}</b> <span className="pd-muted">· {sb.lessons} lessons</span></summary>
+                <summary><b>{sb.no} {sb.name}</b> <span className="pd-muted">· {sb.lessons} {open.system === "dte" ? "hours" : "lessons"}</span></summary>
                 {sb.slo?.length > 0 && <><div className="pd-muted" style={{ marginTop: 6 }}>Specific learning outcomes</div><ul>{sb.slo.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
                 {sb.exp?.length > 0 && <><div className="pd-muted">Learning experiences</div><ul>{sb.exp.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
                 {sb.kiq?.length > 0 && <><div className="pd-muted">Key inquiry questions</div><ul>{sb.kiq.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
@@ -780,21 +784,21 @@ function LibraryView({ meta }) {
       </Panel>
     );
   }
-  const shown = (list || []).filter((d) => !q || `${d.subject} ${d.grade || ""} ${d.level || ""}`.toLowerCase().includes(q.toLowerCase()));
+  const shown = (list || []).filter((d) => !q || `${d.subject} ${d.grade || ""} ${d.level || ""} ${d.category || ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <Panel title="Curriculum library" Icon={Library}
-      desc={meta.library ? "KICD curriculum designs (rationalised 2024, Grades 1 to 9; Senior School Grade 10) and your school's own designs. A school copy replaces the KICD design for your teachers." : "Your school's syllabus designs. Add each subject's units and topics once; teachers then build schemes from them."}
+      desc={meta.library && meta.formatKey === "dte" ? "KICD Diploma in Teacher Education (Pre-Primary and Primary) curriculum designs: professional courses and content-and-pedagogy subjects, Years 1 to 3, time in hours (one lesson is one hour). Your college's own designs sit alongside; a college copy replaces the KICD design for your tutors." : meta.library ? "KICD curriculum designs (rationalised 2024, Grades 1 to 9; Senior School Grade 10) and your school's own designs. A school copy replaces the KICD design for your teachers." : "Your school's syllabus designs. Add each subject's units and topics once; teachers then build schemes from them."}
       actions={canEdit ? <Button size="sm" variant="primary" Icon={Plus} onClick={() => setEdit({})}>Add a design</Button> : null}>
       {error && <div className="dc-alert" role="alert"><AlertTriangle size={16} /><span>{error}</span></div>}
-      <input className="dc-input" placeholder="Search subject or grade" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
+      <input className="dc-input" placeholder={meta.formatKey === "dte" ? "Search course or category" : "Search subject or grade"} value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
       {!list && !error && <Skeleton h={160} />}
       {list && shown.length === 0 && <EmptyState Icon={Library} title="No designs" hint={canEdit ? "Add your first design." : "Your head of department adds the designs."} />}
       <div className="pd-grid">
         {shown.map((d) => (
           <button key={d.key} type="button" className="pd-comment" style={{ textAlign: "left", cursor: "pointer", background: "var(--card)", color: "var(--text)" }} onClick={() => view(d.key)}>
-            <div className="pd-muted">{d.grade ? `Grade ${d.grade}` : d.level || "School"} · {d.origin === "school" ? "School design" : "KICD"}</div>
+            <div className="pd-muted">{d.grade ? `Grade ${d.grade}` : d.system === "dte" ? `DTE · ${d.category || "Course"}` : d.level || "School"} · {d.origin === "school" ? "School design" : "KICD"}</div>
             <b>{d.subject}</b>
-            <div className="pd-muted">{d.strands} strands · {d.subStrands} sub strands · {d.lessons} lessons</div>
+            <div className="pd-muted">{d.strands} strands · {d.subStrands} sub strands · {d.system === "dte" ? `${d.programmeHours || d.lessons} hours` : `${d.lessons} lessons`}</div>
           </button>
         ))}
       </div>

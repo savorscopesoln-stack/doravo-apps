@@ -287,7 +287,8 @@ export default function ReportDownload() {
         <div className="dc-center-icon" data-tone="success" style={{ width: 56, height: 56 }}><CheckCircle2 size={28} /></div>
         <h1 className="rd-h1" style={{ marginTop: 18 }}>Your details are up to date</h1>
         <p className="rd-sub" style={{ marginBottom: 22 }}>
-          You can close this page now. Come back when the school releases results.
+          {/* the server says when downloads open (or that they have closed: contact the office) */}
+          {closedMessage.replace(/\s*Your profile details are already saved\.?\s*$/, "") || "Come back when the school releases results."} You can close this page now.
         </p>
         <Button variant="primary" onClick={finish}>Back</Button>
       </section>,

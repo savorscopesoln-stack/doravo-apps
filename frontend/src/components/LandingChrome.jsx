@@ -4,7 +4,7 @@ import { WaIcon } from "./ChatAssistant";
 import { SITE } from "../config/site";
 import { WA_URL } from "./landingPage";
 import { Icon, Particles, Swoosh, useScrolled } from "./LandingFx";
-import { SITE_URL, FEATURE_INDEX, LAST_UPDATED_LABEL } from "../config/landingContent";
+import { SITE_URL, FEATURE_INDEX, LAST_UPDATED_LABEL, USER_MANUAL } from "../config/landingContent";
 
 /* =========================================================
    LANDING CHROME
@@ -36,7 +36,7 @@ const NAV = [
 const MENU = [
   ["Platform", [["Overview", "/#overview"], ["All features", "/#modules"], ["Plans", "/plans"], ["Security", "/#security"], ["FAQ", "/#faq"]]],
   ["Features", FEATURE_INDEX.map((f) => [f.name, `/features/${f.slug}`])],
-  ["Get started", [["How it works", "/#how-it-works"], ["Download the apps", "/#download"], ["Live classes for learners", "/learn"], ["Teachers: sell your papers", "/contribute"], ["Teachers: sell live classes", "/contribute#live"], ["Contact", "/#contact"]]],
+  ["Get started", [["How it works", "/#how-it-works"], ["Download the apps", "/#download"], ["User manual (PDF)", USER_MANUAL.href], ["Live classes for learners", "/learn"], ["Teachers: sell your papers", "/contribute"], ["Teachers: sell live classes", "/contribute#live"], ["Contact", "/#contact"]]],
 ];
 
 export function SiteHeader() {
@@ -108,7 +108,7 @@ export function SiteHeader() {
           {MENU.map(([title, links]) => (
             <div key={title}>
               <h2>{title}</h2>
-              {links.map(([label, to]) => (<Link key={to} to={to} onClick={() => setMenuOpen(false)}>{label}</Link>))}
+              {links.map(([label, to]) => (/\.pdf$/i.test(to) ? <a key={to} href={to} download onClick={() => setMenuOpen(false)}>{label}</a> : <Link key={to} to={to} onClick={() => setMenuOpen(false)}>{label}</Link>))}
             </div>
           ))}
         </nav>
@@ -156,7 +156,7 @@ export function SiteFooter() {
           <div className="foot-cols">
             <nav aria-label="Features"><h2>Features</h2>{FEATURE_INDEX.slice(0, half).map((f) => <Link key={f.slug} to={`/features/${f.slug}`}>{f.name}</Link>)}</nav>
             <nav aria-label="More features"><h2>More</h2>{FEATURE_INDEX.slice(half).map((f) => <Link key={f.slug} to={`/features/${f.slug}`}>{f.name}</Link>)}<Link to="/plans">Plans</Link></nav>
-            <nav aria-label="Company"><h2>Company</h2><Link to="/#overview">About Doravo Core</Link><Link to="/#security">Security</Link><Link to="/#faq">FAQ</Link><a href="https://www.doravo.co.ke" rel="noopener">Doravo</a></nav>
+            <nav aria-label="Company"><h2>Company</h2><Link to="/#overview">About Doravo Core</Link><Link to="/#security">Security</Link><Link to="/#faq">FAQ</Link><a href={USER_MANUAL.href} download>User manual (PDF)</a><a href="https://www.doravo.co.ke" rel="noopener">Doravo</a></nav>
             <div><h2>Contact</h2>
               <a href={WA_URL} target="_blank" rel="noopener noreferrer">WhatsApp {SITE.whatsappDisplay}</a>
               <a href={`mailto:${SITE.email}`}>{SITE.email}</a>

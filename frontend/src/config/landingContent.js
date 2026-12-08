@@ -31,7 +31,7 @@ export const FACTS = [
   ["Product", "Doravo Core, by Doravo"],
   ["Category", "School management system with online exams (e-assessments) and an LMS"],
   ["Made in", "Kenya, for schools, colleges and teacher training colleges"],
-  ["Delivery", "Web application for any modern browser on a computer, tablet or phone, plus a Doravo Core app for Android phones and for Windows computers (installer or portable); on iPhone, iPad and Mac it is added to the home screen from the browser. Students and teachers keep their own records offline, and approved school-office computers keep working when the internet is down"],
+  ["Delivery", "Web application for any modern browser on a computer, tablet or phone, plus the Doravo Core app for Android phones (APK) and for Windows computers (installer or portable), downloaded from doravocore.co.ke; on iPhone, iPad and Mac it opens in Safari, Chrome or Edge. Students and teachers keep their own records offline, and approved school-office computers keep working when the internet is down"],
   ["Payments", "M-Pesa (STK push and paybill), cards through Pesapal, and bank notifications"],
   ["Portals", "Administrator, teacher and student, each showing only what that role may see"],
   ["Plans", "Basic, Standard and Premium, or single modules"],
@@ -39,7 +39,7 @@ export const FACTS = [
 ];
 
 export const STATS = [
-  ["10", "modules", "Switch on only the ones your school needs, page by page."],
+  ["13", "modules", "Switch on only the ones your school needs, page by page."],
   ["3", "portals", "Administrator, teacher and student."],
   ["16", "exam reports", "From class rankings to grade distribution."],
   ["3", "payment routes", "M-Pesa, card and bank, matched to each student."],
@@ -47,20 +47,19 @@ export const STATS = [
 
 /* ---------------- the installable phone app for students and teachers (update 8) ---------------- */
 export const PHONE_APP = {
-  answer: "Yes. Students and teachers open their Doravo link once and add it to the home screen. It then opens like any other app, stays signed in for 30 days of use, shows their own timetable, notifications, results, report card, fees, leave and attendance with no internet, and updates itself when the connection returns.",
+  answer: "Yes. Students and teachers install the Doravo Core app for Android (or the Windows app on a computer), sign in once, and stay signed in for 30 days of use. The app shows their own timetable, notifications, results, report card, fees, leave and attendance with no internet, and updates itself.",
   features: [
-    ["On the home screen", "Install from the browser in two taps. No app store, no download size to worry about, and no link to type again."],
+    ["A real app", "Download the Doravo Core app for Android (about 0.2 MB) or Windows from this page. It opens straight into your school's Doravo, with no browser bar and no link to type again."],
     ["Works with no internet", "Timetable, notifications, released results, report card, fee balance and statement, leave status and attendance history open offline, and also when the school server cannot be reached."],
-    ["Updates by itself", "When the phone is back online the saved pages refresh in the background, and a short line says when they were last updated."],
+    ["Updates by itself", "New Doravo features appear at once. A new app version downloads in the background and installs when you leave the app."],
     ["Stays signed in", "Students and teachers stay signed in for 30 days, and every use online starts the 30 days again. Office accounts keep their short sign-in."],
     ["Asks again when it matters", "Paying fees, voting, changing contact details, saving marks, downloading an official report and starting an exam need the password, fingerprint or face again."],
     ["Nothing left behind", "Exams are never saved on a phone. Signing out wipes everything the app saved, and the next person to sign in on that phone starts empty."],
   ],
   steps: [
-    ["Android", "Download the Doravo Core app for Android below and install it, or open your school's Doravo link in Chrome and tap Install now on the line at the top of the page."],
-    ["iPhone and iPad", "Open the link in Safari and tap Install now on the line at the top of the page. It shows the two Safari taps: Share, then Add to Home Screen."],
+    ["Android", "Tap Download for Android below (or on the line at the top of the page on your phone), open Doravo-Core.apk and tap Install."],
     ["Windows computer", "Download Doravo Core for Windows below: the installer adds it to the Start menu and desktop, and the portable version runs without installing."],
-    ["Mac", "Open the link in Chrome or Edge and click the install icon in the address bar."],
+    ["iPhone, iPad and Mac", "There is no app to install yet: open your school's Doravo link in Safari, Chrome or Edge. Everything works the same in the browser."],
   ],
 };
 
@@ -70,7 +69,10 @@ export const PHONE_APP = {
    (apps/release/publish.mjs). The installed apps update themselves from the same release.
    /downloads/Doravo-Core.apk on this site forwards to the same file (vercel.json), for old links. */
 export const APP_RELEASES = "https://github.com/savorscopesoln-stack/doravo-apps/releases/latest/download";
-export const APP_VERSION = "1.4.0";   // shown until GitHub answers; then the page shows the versions in the newest GitHub release (1.4.0)
+export const APP_VERSION = "1.5.0";   // shown until GitHub answers; then the page shows the versions in the newest GitHub release (1.5.0)
+/* Update 36: the printed user manual, served from this site (public/downloads). */
+export const USER_MANUAL = { href: "/downloads/Doravo-Core-User-Manual.pdf", file: "Doravo-Core-User-Manual.pdf", edition: "December 2026",
+  text: "The Doravo Core user manual explains every page for administrators, teachers, students and finance, step by step, with screenshots." };
 /** The first app version that updates itself. Older apps are asked to install the new version once. */
 export const APP_SELF_UPDATING = "1.2.0";
 export const APP_DOWNLOADS = [
@@ -114,7 +116,7 @@ export const APP_DOWNLOADS = [
   },
 ];
 export const APPS_INTRO = "The Doravo Core apps open your school's Doravo sign-in in their own window, with no browser bar. Everything inside is the same Doravo you use in a browser, kept up to date by Doravo, so new features arrive at once. The apps also update themselves: a new app version downloads while you use it and installs when you close it. Files you download, such as report cards and receipts, are saved in Downloads, in a folder called Doravo.";
-export const APPS_NOTE = "On an iPhone, iPad or Mac there is nothing to download: open your school's Doravo link in Safari, Chrome or Edge and use Install now, as shown above. The Windows apps are not yet signed with a paid Microsoft certificate, which is why Windows asks you to confirm the first time.";
+export const APPS_NOTE = "On an iPhone, iPad or Mac there is nothing to download: open your school's Doravo link in Safari, Chrome or Edge. The Windows apps are not yet signed with a paid Microsoft certificate, which is why Windows asks you to confirm the first time.";
 
 /* ---------------- modules (cards on the home page; each with a page) ---------------- */
 export const FEATURE_INDEX = [
@@ -128,6 +130,8 @@ export const FEATURE_INDEX = [
   { slug: "student-elections", name: "Student elections", icon: "vote", short: "Online student council elections: applications, voter conditions, live turnout and results.", chips: ["Applications", "Voting", "Results"] },
   { slug: "practicum", name: "Practicum", icon: "clipboard", short: "Teaching practice and attachment for colleges: placements, assessments and records in one place.", chips: ["Teaching practice", "Assessments"] },
   { slug: "live-classes", name: "Live classes", icon: "play", short: "Teach live online: screen sharing, a shared whiteboard, notes shown page by page, polls and attendance. Sell your own classes to the public.", chips: ["Screen sharing", "Whiteboard", "Attendance", "Sell classes"] },
+  { slug: "professional-documents", name: "Professional documents", icon: "pen", short: "Schemes of work, lesson plans and records of work in the official format, built from the KICD curriculum designs (Grades 1 to 10 and the DTE), with research-based teaching approaches and HoD approval.", chips: ["Schemes of work", "Lesson plans", "Records of work", "Approval"] },
+  { slug: "marketplace", name: "Marketplace", icon: "money", short: "Exam papers, assignments and question sets with marking schemes, written by verified Kenyan teachers, checked by Doravo and bought with M-Pesa.", chips: ["Exam papers", "Marking schemes", "M-Pesa", "Teachers earn"] },
   { slug: "timetabling", name: "Timetabling", icon: "clock", short: "A class timetable generated without clashes, a course bulletin where students register for units, and the paper exam timetable.", chips: ["Timetable generator", "Course registration", "Exam timetable"] },
 ];
 
@@ -218,6 +222,8 @@ export const PLAN_MATRIX = {
     ["Attendance", 1, 1, 1],
     ["Fees & Finance", 1, 1, 1],
     ["Interactive guides (Show me and Guide me)", 1, 1, 1],
+    ["Professional documents (schemes, lesson plans, records of work)", 1, 1, 1],
+    ["Marketplace (buy and sell revision papers)", 1, 1, 1],
     ["Online exams and main examinations", 0, 1, 1],
     ["Learning (LMS) base", 0, 1, 1],
     ["Boarding & Welfare", 0, 1, 1],
@@ -228,6 +234,7 @@ export const PLAN_MATRIX = {
     ["Secure offline exams and invigilation", 0, 0, 1],
     ["Practicum", 0, 0, 1],
     ["LMS standard and add-ons", 0, 0, 1],
+    ["Live classes (sold separately, any plan)", "Add-on", "Add-on", "Add-on"],
     ["SMS a month", "1,000", "5,000", "20,000"],
   ],
 };
@@ -243,9 +250,10 @@ export const FAQ_GROUPS = [
     ["Does Doravo Core work for international schools?", "Yes. Cambridge schools get IGCSE grades A* to G and A Level grades A* to E, Pearson Edexcel schools get the 9 to 1 scale, IB schools get grades 1 to 7, and American schools get letter grades with a GPA. Report cards use the right wording for the curriculum and show no class positions unless the school turns them on."],
     ["Can I print a progress report across all exams?", "Yes. The progress report shows every examination a learner has done in date order, with the average, result and change from the exam before, and every subject across the exams with its trend, best and mean mark. It prints one page per learner as a PDF or as an Excel workbook for a whole class."],
     ["Has Doravo Core been used in real schools?", PROOF_LINE + " Ask us for a conversation with them during your demo."],
-    ["Does Doravo Core work on phones?", "Yes. Doravo Core runs in any modern browser on a phone, tablet or computer, and there is a Doravo Core app for Android phones and Windows computers. Students and teachers can also add it to the home screen from the browser, where it opens like an app and works without internet."],
+    ["Does Doravo Core work on phones?", "Yes. Doravo Core runs in any modern browser on a phone, tablet or computer, and there is a Doravo Core app for Android phones and Windows computers. On an iPhone, iPad or Mac it runs in Safari, Chrome or Edge, and the timetable, results and fee balance still open without internet."],
     ["How do staff and students learn to use Doravo Core?", "Doravo Core shows them. Press Guides at the top of any page and pick a task, such as admitting a student, entering marks, sending an SMS to parents or asking for leave. Show me plays it on the real screens: a pointer moves to each button and field and examples are typed in. Guide me points at each step and waits while the person does it. Guides never save anything for you, and each school also gets the full printed user manual."],
-    ["Can students and teachers install Doravo Core as an app?", "Yes. Android phones and Windows computers can download the Doravo Core app from the Download the apps section of doravocore.co.ke. On any phone or computer you can also open the school's Doravo link and tap Install now on the line at the top of the page; on an iPhone or iPad Safari then asks for two taps, Share and Add to Home Screen. Both kinds of app show the same Doravo and update themselves."],
+    ["Can students and teachers install Doravo Core as an app?", "Yes. Android phones and Windows computers download the Doravo Core app from the Download the apps section of doravocore.co.ke (on an Android phone or a Windows computer, a line at the top of the page links straight to the right file). The apps show the same Doravo and update themselves. On an iPhone, iPad or Mac, open the school's Doravo link in Safari, Chrome or Edge."],
+    ["Is there a Doravo Core user manual?", "Yes. The full user manual (PDF) can be downloaded from doravocore.co.ke under Download the apps. It covers every page for administrators, teachers, students and finance, and the Guides button inside Doravo shows each task on the real screens."],
     ["How do I install the Doravo Core app on Android?", "Open doravocore.co.ke on the phone, go to Download the apps and tap Download for Android. Open Doravo-Core.apk from the notification, allow installs from this source if the phone asks, then tap Install and Open. It needs Android 7.0 or newer and is about 0.2 MB."],
     ["Do the Doravo Core apps update themselves?", "Yes. New Doravo features appear in the apps at once, because the apps show the live Doravo site. When the app itself gets a new version, it downloads in the background while you use the app and installs when you close it (on Android: when you leave the app). On Android the phone asks once to allow Doravo to install updates. Apps from before version 1.2.0 show a line asking you to install the new version once."],
     ["How do I install Doravo Core on a Windows computer?", "Go to Download the apps on doravocore.co.ke and click Download the installer. Open the Doravo-Core-Setup file; if Windows shows Windows protected your PC, click More info, then Run anyway. Choose Only for me and Install. For a computer where you cannot install programs, download the portable version and double-click it. Both need 64-bit Windows 10 or 11. Both versions update themselves when Doravo is closed."],
@@ -303,7 +311,7 @@ export const ORG = () => ({
 
 export const APP = () => ({
   "@type": "SoftwareApplication", "@id": `${SITE_URL}/#app`, name: "Doravo Core", alternateName: "DoravoCore",
-  applicationCategory: "EducationalApplication", applicationSubCategory: "School management system", operatingSystem: "Web browser, Android 7.0 or newer (app), Windows 10 and 11 (app), iPhone, iPad and macOS (installable web app)",
+  applicationCategory: "EducationalApplication", applicationSubCategory: "School management system", operatingSystem: "Web browser, Android 7.0 or newer (app), Windows 10 and 11 (app), iPhone, iPad and macOS (browser)",
   downloadUrl: [APP_DOWNLOADS[0].href, APP_DOWNLOADS[1].href], softwareVersion: APP_VERSION,
   description: DEFINITION, url: `${SITE_URL}/`, image: OG_IMAGE, publisher: { "@id": `${SITE_URL}/#org` },
   countriesSupported: "KE", inLanguage: "en",

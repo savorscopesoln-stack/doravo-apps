@@ -9,7 +9,6 @@ import { prefetchAfterLogin } from "../utils/routePrefetch";
 import { passkeysAvailable, signInWithPasskey } from "../utils/passkey";
 import { PasswordField, Button, ThemeToggle, useDashboardStyles } from "../components/dashboard/DashboardKit";
 import LoginShowcase from "../components/auth/LoginShowcase";
-import { signOut } from "../utils/signOut";
 
 /*
   Hero photo: a PUBLIC path (not a static import) so a missing file
@@ -111,10 +110,6 @@ export default function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate]);
 
-  /* ================= LOGOUT (unchanged) ================= */
-  const logout = () => {
-    signOut(); // update 31: one sign-out for every role (utils/signOut.js)
-  };
 
   /* ================= LOGIN =================
      CHANGED — the single API.post("/auth/login") call is now wrapped
@@ -243,7 +238,9 @@ export default function Login() {
           const status = err.response?.status;
 
           if (status === 401) {
-            logout();
+            // Wrong password: drop any old session but STAY on this form. (signOut() reloads the page,
+            // which wiped this message and sent the person to the home page with no explanation.)
+            try { localStorage.removeItem("token"); localStorage.removeItem("user"); } catch { /* ignore */ }
             setError("Invalid username or password.");
             return;
           }

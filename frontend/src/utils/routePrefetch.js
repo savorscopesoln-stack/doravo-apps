@@ -19,6 +19,7 @@
 import * as P from "../lazyPages";
 import { prefetchGet } from "../api";
 import { isNever } from "./apiCache";
+import { getDefaultRoute } from "../permissions";
 
 const readUser = () => { try { return JSON.parse(localStorage.getItem("user") || "{}") || {}; } catch { return {}; } };
 const hasToken = () => { try { return !!localStorage.getItem("token"); } catch { return false; } };
@@ -214,7 +215,9 @@ export function prefetchAfterLogin() {
     const role = String(user.role || "").toLowerCase();
     const isStudent = role === "student";
     const isTeacher = role === "teacher";
-    const home = isStudent ? "/student" : isTeacher ? "/teacher" : "/dashboard";
+    // update 37: warm the page this role really lands on (same rule as Login.jsx). Finance and
+    // sub-admin accounts used to warm the admin "/dashboard" and got 403s from admin-only APIs.
+    const home = isStudent ? "/student" : isTeacher ? "/teacher" : role === "finance" ? "/finance" : getDefaultRoute(user);
 
     // 1) now: the home screen's code + data, plus the small reference lists every screen asks for
     prefetchRoute(home);

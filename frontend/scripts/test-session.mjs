@@ -168,6 +168,15 @@ await test("installing twice is harmless; a fresh visit is stamped", () => {
 
 console.log("sign-out keeps only the device's things");
 
+await test("clearSignedInData: \"Don't show again\" on the fingerprint / face offer survives sign-out", () => {
+  const st = memStorage({ token: "t", user: "{}", doravo_bio_off_teacher_12: "1", doravo_bio_done_student_7: "1", loginAt: "1" });
+  clearSignedInData(st);
+  assert.equal(st.getItem("doravo_bio_off_teacher_12"), "1");
+  assert.equal(st.getItem("doravo_bio_done_student_7"), "1");
+  assert.equal(st.getItem("token"), null);
+  assert.equal(st.getItem("loginAt"), null);
+});
+
 await test("clearSignedInData: the person's data goes; device settings, waiting work and the wipe mark stay", () => {
   const st = memStorage({
     token: "t", user: "{}", loginAt: "1", lastActivityAt: "2", "doravo.lms.readcache.v1.student-9": "x", pz_logs: "[]",
@@ -176,8 +185,8 @@ await test("clearSignedInData: the person's data goes; device settings, waiting 
     "doravo.lms.offline.v1.student-9": "[{\"a\":1}]", "doravo.lms.wipe.pending.v1": "[\"student-9\"]", exam_device_id: "d",
   });
   clearSignedInData(st);
-  for (const k of ["token", "user", "loginAt", "lastActivityAt", "doravo.lms.readcache.v1.student-9", "pz_logs", "doravo_bio_done_admin_1", "dv:app-notify"]) assert.equal(st.getItem(k), null, k);
-  for (const k of ["doravo_exam_mode", "doravo_offline_computer", "theme", "dc-sidebar-collapsed", "doravo.lms.offline.v1.student-9", "doravo.lms.wipe.pending.v1", "exam_device_id"]) assert.notEqual(st.getItem(k), null, k);
+  for (const k of ["token", "user", "loginAt", "lastActivityAt", "doravo.lms.readcache.v1.student-9", "pz_logs", "dv:app-notify"]) assert.equal(st.getItem(k), null, k);
+  for (const k of ["doravo_exam_mode", "doravo_offline_computer", "theme", "dc-sidebar-collapsed", "doravo.lms.offline.v1.student-9", "doravo.lms.wipe.pending.v1", "exam_device_id", "doravo_bio_done_admin_1"]) assert.notEqual(st.getItem(k), null, k);
 });
 
 console.log("every sign-out goes through utils/signOut.js");

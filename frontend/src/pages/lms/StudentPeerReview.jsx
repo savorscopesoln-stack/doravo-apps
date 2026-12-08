@@ -102,7 +102,7 @@ function StudentPeerReview() {
   }, [base, page, tick]);
   if (state === "unlicensed") return <UpgradePrompt module="lms" />;
   return (
-    <LmsPage back={{ to: `/student/courses/${courseId}`, label: "Course" }} title="Peer review" desc="Review classmates' work and read the feedback on yours. Peer scores do not count in your grade." Icon={UsersRound}>
+    <LmsPage back={{ to: `/student/courses/${courseId}/learn`, label: "Course" }} title="Peer review" desc="Review classmates' work and read the feedback on yours. Peer scores do not count in your grade." Icon={UsersRound}>
       <Tabs tabs={[["todo", "Reviews to do"], ["got", "Feedback I received"]]} value={tab} onChange={(k) => { setTab(k); setOpenId(null); setMsg(null); }} />
       <Notice msg={msg} />
       {tab === "got" ? <Received base={base} setMsg={setMsg} /> : openId ? <Form base={base} id={openId} onBack={() => { setOpenId(null); setMsg(null); setTick((n) => n + 1); }} setMsg={setMsg} /> :

@@ -4,9 +4,9 @@
    Chrome / Edge / Samsung Internet fire `beforeinstallprompt` once the site
    qualifies (public/manifest.webmanifest + the service worker). It is caught
    here as early as possible (imported by main.jsx) and kept until the Install
-   button asks for it. iPhone / iPad Safari has no such event: the card shows
-   the two "Add to Home Screen" steps instead. It is a web app on the home
-   screen (no store, no APK); it updates itself with every release.
+   button asks for it. Update 36: Doravo no longer offers this (the real
+   Android and Windows apps are offered instead); the offer is still caught
+   so the browser's own install bar stays hidden.
 ========================================================= */
 let deferred = null;
 let installed = false;
@@ -51,13 +51,18 @@ export function installPlatform(ua = typeof navigator !== "undefined" ? navigato
 }
 
 /* ---------------------------------------------------------------------------
-   The install banner (components/InstallBanner.jsx). A line in the page flow
+   The app banner (components/InstallBanner.jsx). A line in the page flow
    under the NavBar, never a popup (UI rule §2). Pure so it is unit-tested.
-   Update 10: every platform gets the same "Install now" button. Returns null (no
-   banner) or { platform, mode }:
-     mode "prompt"  the browser can open its own install box: one tap installs
-     mode "steps"   iPhone / iPad, in-app viewers, Android before Chrome offers the
-                    box: the tap shows the two short steps right under the button
+   Update 36: no more "install this page as an app" (the browser's install box
+   or Add to Home Screen). The line links to the REAL apps on GitHub Releases:
+   the Android APK on Android phones and the Windows installer on Windows
+   computers. iPhone, iPad, Mac and Linux get no line (there is no app for them;
+   the site works in the browser). A home-screen copy of the old web app gets
+   the line too, so its users move to the real app. Returns null or { platform, mode: "app" },
+   platform "android" | "windows"; inAppViewer when the link was opened inside
+   WhatsApp / Facebook (their viewers often cannot download a file).
+   The browser's own install offer is still caught above (preventDefault), so
+   Chrome's mini install bar never appears either.
 --------------------------------------------------------------------------- */
 export const BANNER_HIDE_KEY = "doravo_install_banner_hidden_until";
 export const BANNER_HIDE_DAYS = 3;
@@ -73,8 +78,7 @@ export function isNativeApp(ua) {
   } catch { return false; }
 }
 
-export function installBannerState({ ua = "", touchPoints = 0, standalone = false, path = "/", user = null, canPrompt = false, hiddenUntil = 0, now = Date.now(), longSession = false } = {}) {
-  if (standalone) return null; // already opened from the home screen
+export function installBannerState({ ua = "", touchPoints = 0, path = "/", user = null, hiddenUntil = 0, now = Date.now(), longSession = false } = {}) {
   if (isNativeApp(ua)) return null; // inside the Doravo Core app for Android / Windows (update 25)
   if (Number(hiddenUntil) > now) return null; // "Not now"
   if (NO_BANNER.test(path)) return null; // exams, report links, password pages
@@ -82,15 +86,15 @@ export function installBannerState({ ua = "", touchPoints = 0, standalone = fals
     if (!longSession) return null; // admin / finance / exam-only sign-ins: the app is for students and teachers
   } else if (!PUBLIC_PAGES.test(path)) return null; // signed out: landing and sign-in pages only
   const platform = installPlatform(ua, touchPoints);
-  if (platform === "desktop") return canPrompt ? { platform, mode: "prompt" } : null; // computers: only where Chrome/Edge offer it
-  if (platform === "android" && canPrompt) return { platform, mode: "prompt" };
-  return { platform, mode: "steps" };
+  if (platform === "android" || (platform === "in-app" && /android/i.test(ua))) {
+    return { platform: "android", mode: "app", inAppViewer: platform === "in-app" };
+  }
+  if (platform === "desktop" && /Windows NT/i.test(ua)) return { platform: "windows", mode: "app", inAppViewer: false };
+  return null; // iPhone, iPad, Mac, Linux: no app to offer
 }
 
 export const INSTALL_STEPS = {
-  "ios-safari": ["Tap the Share button at the bottom of Safari (the square with an arrow).", "Choose Add to Home Screen, then Add."],
-  "ios-other": ["Tap the Share button (in the address bar, or in the browser menu).", "Choose Add to Home Screen, then Add. Can't see it? Open this page in Safari and do the same there."],
-  "in-app": ["This page is open inside another app (WhatsApp, Facebook…), which can't install apps.", "Tap the menu (three dots) and choose Open in browser, Open in Chrome or Open in Safari, then install from there."],
-  android: ["Open the browser menu (the three dots at the top right).", "Choose Install app or Add to Home screen, then Install."],
-  desktop: ["In Chrome or Edge, click the install icon at the right end of the address bar.", "Or open the browser menu and choose Install Doravo."],
+  android: ["Tap Download for Android and open Doravo-Core.apk from the notification or from Files, then Downloads.", "Allow installs from this source if the phone asks, then tap Install. If Play Protect asks, tap More details, then Install anyway."],
+  windows: ["Click Download for Windows and open Doravo-Core-Setup.exe from Downloads.", "If Windows protected your PC appears, click More info, then Run anyway. Choose Only for me and Install."],
+  "in-app": ["This page is open inside another app (WhatsApp, Facebook…), which may not download files.", "Tap the menu (three dots) and choose Open in browser or Open in Chrome, then tap Download for Android."],
 };

@@ -9,7 +9,7 @@ import { WA_URL, usePublicPage } from "../components/landingPage";
 import {
   PROOF, PROOF_LINE, DEFINITION, FACTS, STATS, FEATURE_INDEX, CORE_ITEMS, SPOT_STEPS, KENYA, COMPARE,
   ROLES, TRUST, HOW, PLANS, PLAN_NOTE, FAQ_GROUPS, TITLE, DESC, buildJsonLd, PHONE_APP,
-  APP_DOWNLOADS, APP_VERSION, APPS_INTRO, APPS_NOTE,
+  APP_DOWNLOADS, APP_VERSION, APPS_INTRO, APPS_NOTE, USER_MANUAL,
 } from "../config/landingContent";
 import { fetchAppRelease } from "../utils/appUpdate";
 
@@ -268,7 +268,7 @@ export default function Landing() {
             <div>
               <div className="sec-head" data-reveal="" style={{ marginBottom: 20 }}>
                 <p className="kicker">On every phone</p>
-                <h2 id="app-title">Can students and teachers use Doravo Core on their phones without internet?</h2>
+                <h2 id="app-title">Is there a Doravo Core app for students and teachers?</h2>
               </div>
               <p className="def" id="app-def" data-reveal="">{PHONE_APP.answer}</p>
               <ul className="papp-list">
@@ -339,6 +339,7 @@ export default function Landing() {
               ))}
             </div>
             <p className="dl-note" data-reveal=""><Icon name="phoneLock" size={18} /><span>{APPS_NOTE}</span></p>
+            <p className="dl-note" data-reveal="" id="user-manual"><Icon name="book" size={18} /><span>{USER_MANUAL.text} <a href={USER_MANUAL.href} download={USER_MANUAL.file}><b>Download the user manual (PDF, {USER_MANUAL.edition})</b></a>.</span></p>
           </div>
         </section>
 
