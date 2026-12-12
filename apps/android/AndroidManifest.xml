@@ -3,6 +3,8 @@
     package="ke.co.doravocore.app">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 1.6.0: fingerprint / face to open the app and to sign in (BioKey) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- QR check-in, face check-in and the passport photo use the camera; location is used only
          when the school turns on the location check for attendance. Each is asked for when needed. -->

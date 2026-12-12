@@ -36,7 +36,7 @@ public class LoaderView extends FrameLayout {
         "Connecting to your school\u2026", "Getting your dashboard ready\u2026", "Loading your timetable and results\u2026",
         "Bringing in the latest updates\u2026", "Almost there\u2026"
     };
-    static final String SLOW = "Slow connection. Still loading, hang on\u2026";
+    static final String SLOW = "Still loading, hang on\u2026";   // 1.6.0: calm wording, no alarm about the connection
     static final String[] TIPS = {
         "Once you have signed in, your timetable, results and fees open even without internet.",
         "Press Guides on any page and Doravo shows you how, step by step, on the real screen.",

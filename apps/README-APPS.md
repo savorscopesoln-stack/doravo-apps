@@ -8,6 +8,7 @@ The site recognises the apps by ` DoravoApp/<version> (Android)` / ` (Windows)` 
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.6.0 (Android versionCode 7, Android only) | December 2026 (website update 77) | One fingerprint or face scan signs you in (the app's own key in the phone's secure hardware; website passkeys do not work in a WebView); app lock on opening and after 3 minutes away while signed in; no "You are offline" / "Back online" messages. See `CHANGES-1.6.0.md`. |
 | 1.5.0 (Android versionCode 6) | December 2026 (website update 35) | Live Classes: microphone allowed on Doravo pages in both apps; Windows can share the screen (system picker). See `CHANGES-1.5.0.md`. |
 | 1.4.1 (Windows only) | December 2026 | Fix for the "isDestroyed at BrowserWindow.fit" error on resize; main-process errors go to a log file. See `CHANGES-1.4.1.md`. |
 | 1.4.0 (Android versionCode 5) | December 2026 (website update 31) | Phone / computer notifications with a counter on the app icon / taskbar (no Firebase: the apps ask `GET /api/app-devices/feed` with a device token), sign-in and sign-out empty the Back list, less lag (no offscreen pre-raster, bridge sent once per page, fewer cookie writes, top-bar shine only while loading), our photo faint behind the loading screen, and the loading screen waits until the page's data has arrived. See `CHANGES-1.4.0.md`. |

@@ -158,6 +158,18 @@ public class MainActivity extends Activity {
     private Spinner gateSpinner;
     private ValueAnimator gateBreath;
     private boolean gateInstallStarted = false;
+
+    // 1.6.0: app lock and one-scan sign-in (BioKey). While signed in, Doravo opens with a fingerprint or face scan
+    // (the phone's PIN as the backup), and again after it was left for LOCK_AFTER_MS.
+    private static final int REQ_CONFIRM = 31;
+    static final long LOCK_AFTER_MS = 3 * 60 * 1000L;
+    private FrameLayout lock;
+    private TextView lockBody;
+    private Button lockButton;
+    private boolean prompting = false;      // a fingerprint / face / PIN check is on screen
+    private boolean lockAutoTried = false;  // the check starts by itself once each time the lock shows
+    private long hiddenAt = 0L;             // when the app was left (elapsedRealtime)
+    private AuthDone pendingAuth;           // the screen-lock check (older Android) answers in onActivityResult
     /** "wait" until the Doravo page has drawn something; then the page's theme ("light" / "dark"). */
     static final String READY_JS = "(function(){try{"
         + "if(location.protocol==='file:')return document.readyState==='loading'?'wait':'light';"
@@ -194,7 +206,7 @@ public class MainActivity extends Activity {
         web.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { return linkMenu(); } });
         pull = new PullRefresh(this, dark, new PullRefresh.Host() {
             @Override public boolean canPull() {
-                return loader == null && gate == null && popupBox == null && customView == null && !sheet.isShowing()
+                return loader == null && gate == null && lock == null && popupBox == null && customView == null && !sheet.isShowing()
                     && web.getScrollY() == 0 && !Updater.busyUrl(web.getUrl());
             }
             @Override public void onRefresh() { refreshPage(); }
@@ -208,6 +220,7 @@ public class MainActivity extends Activity {
         loader = new LoaderView(this, dark, new Runnable() { public void run() { retryLoad(); } });
         root.addView(loader, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        if (lockWanted()) showLock();   // 1.6.0: signed in: the fingerprint / face scan first
         applyEdgeToEdge();
         refreshBars(false);
         updateBack();
@@ -231,12 +244,16 @@ public class MainActivity extends Activity {
         current = new java.lang.ref.WeakReference<MainActivity>(this);
         Updater.cancelInstall(this);
         showUpdateGate();
+        // 1.6.0: back after a few minutes away: the scan again
+        if (lock == null && !prompting && hiddenAt > 0 && SystemClock.elapsedRealtime() - hiddenAt > LOCK_AFTER_MS && lockWanted()) showLock();
+        hiddenAt = 0L;
         if (Notifier.active(this)) Notifier.pollSoon(this);   // 1.4.0: new school notifications as soon as the app is opened
     }
 
     @Override
     protected void onStop() {
         foreground = false;
+        if (!prompting && !isChangingConfigurations()) hiddenAt = SystemClock.elapsedRealtime();   // 1.6.0
         CookieManager.getInstance().flush();   // 1.4.0: the sign-in is saved when the app is left
         if (!isChangingConfigurations()) Updater.scheduleInstall(this);
         super.onStop();
@@ -533,7 +550,7 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ network (1.3.0)
 
-    /** "You are offline" / "Back online", and the offline page reconnects by itself. */
+    /** The offline page reconnects by itself (1.6.0: the "You are offline" / "Back online" notices were removed). */
     private void watchNetwork() {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm == null) return;
@@ -552,14 +569,11 @@ public class MainActivity extends Activity {
         if (isFinishing()) return;
         boolean onOfflinePage = web.getUrl() != null && web.getUrl().startsWith(OFFLINE_PAGE);
         if (on) {
-            if (wentOffline && foreground && loader == null && gate == null && !onOfflinePage) snack.show("Back online", Snack.SUCCESS);
+            // 1.6.0: no "Back online" notice any more (the school asked that offline mode not announce itself)
             wentOffline = false;
             if (onOfflinePage) ui.postDelayed(new Runnable() { public void run() { if (pageIsFile) reconnect(); } }, 800);
         } else if (!wentOffline) {
-            wentOffline = true;
-            if (foreground && loader == null && gate == null && !onOfflinePage) {
-                snack.show("You are offline. Pages you have opened before still work, and Doravo reconnects by itself.", Snack.OFFLINE);
-            }
+            wentOffline = true;   // 1.6.0: no "You are offline" notice any more; pages opened before still work and Doravo reconnects by itself
         }
     }
 
@@ -582,6 +596,10 @@ public class MainActivity extends Activity {
         web.onResume();
         Updater.check(this, false);
         showUpdateGate();   // e.g. back from "Install unknown apps"
+        if (lock != null && !lockAutoTried && !prompting) {   // 1.6.0
+            lockAutoTried = true;
+            ui.postDelayed(new Runnable() { public void run() { if (lock != null && !prompting) unlockNow(); } }, 280);
+        }
     }
 
     @Override
@@ -1063,13 +1081,59 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() { return BuildInfo.VERSION; }
 
+        /** 1.5.1: Teacher Docs preview. While on, Android blocks screenshots and screen recording of the app
+            (FLAG_SECURE); the page switches it off again when the preview closes or the document is paid. */
+        @JavascriptInterface
+        public void secure(final boolean on) {
+            if (!trusted && on) return;
+            ui.post(new Runnable() { public void run() {
+                if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            }});
+        }
+
         /* ---- 1.4.0: sign-in / sign-out, notifications, the icon counter --------------------------------- */
 
         /** Signed in: this page is page one; Back cannot go to the pages before the sign-in. */
         @JavascriptInterface
         public void signedIn() {
             if (!trusted) return;
+            prefs.edit().putBoolean("appLock", true).apply();   // 1.6.0: the app lock is on while signed in
             ui.post(new Runnable() { public void run() { web.clearHistory(); updateBack(); } });
+        }
+
+        /** 1.6.0: the page says on every start whether someone is signed in (people signed in before 1.6.0 get the lock too). */
+        @JavascriptInterface
+        public void session(boolean signedIn) {
+            if (!trusted) return;
+            prefs.edit().putBoolean("appLock", signedIn).apply();
+        }
+
+        /* ---- 1.6.0: fingerprint / face sign-in (frontend utils/nativeBio.js, backend routes/appKey.js) ---- */
+
+        @JavascriptInterface
+        public String bioInfo() {
+            if (!trusted) return "{}";
+            boolean ok = BioKey.canAuthenticate(MainActivity.this);
+            return "{\"ok\":" + ok + ",\"key\":" + (ok && BioKey.hasKey(prefs)) + "}";
+        }
+
+        @JavascriptInterface
+        public void bioEnrol(final String id, final String text) {
+            if (!trusted || id == null || text == null) return;
+            ui.post(new Runnable() { public void run() { bioRun(id, text, true); } });
+        }
+
+        @JavascriptInterface
+        public void bioSign(final String id, final String text) {
+            if (!trusted || id == null || text == null) return;
+            ui.post(new Runnable() { public void run() { bioRun(id, text, false); } });
+        }
+
+        @JavascriptInterface
+        public void bioForget() {
+            if (!trusted) return;
+            BioKey.forget(prefs);
         }
 
         /** Signed out: forget the notification token, clear the notifications and the pages of this person. */
@@ -1077,6 +1141,7 @@ public class MainActivity extends Activity {
         public void signedOut() {
             if (!trusted) return;
             Notifier.stop(MainActivity.this);
+            prefs.edit().putBoolean("appLock", false).apply();   // 1.6.0: no lock on the sign-in page (the phone's key stays)
             ui.post(new Runnable() { public void run() { clearHistoryAfterLoad = true; web.clearHistory(); updateBack(); } });
         }
 
@@ -1101,6 +1166,192 @@ public class MainActivity extends Activity {
             Notifier.start(MainActivity.this, token, api, path);
             ui.post(new Runnable() { public void run() { askNotifyPermission(); } });
         }
+    }
+
+    // ------------------------------------------------------------------ 1.6.0: app lock and one-scan sign-in
+
+    interface AuthDone { void done(boolean ok, String error); }
+
+    private boolean lockWanted() {
+        return prefs.getBoolean("appLock", false) && BioKey.canAuthenticate(this);
+    }
+
+    /** The fingerprint / face check (the phone's PIN as the backup). Answers once: ok, or an error "cancel" / "nolock" / "busy" / "error". */
+    @SuppressWarnings("deprecation")
+    private void authenticate(final String title, final AuthDone cb) {
+        if (prompting) { cb.done(false, "busy"); return; }
+        if (!BioKey.deviceSecure(this)) { cb.done(false, "nolock"); return; }
+        prompting = true;
+        final boolean[] answered = {false};
+        final AuthDone end = new AuthDone() { public void done(boolean ok, String e) {
+            if (answered[0]) return;
+            answered[0] = true;
+            prompting = false;
+            cb.done(ok, e);
+        }};
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                android.hardware.biometrics.BiometricPrompt.Builder b = new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                    .setTitle(title)
+                    .setSubtitle("Use your fingerprint or face");
+                if (Build.VERSION.SDK_INT >= 30) {
+                    b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG
+                        | android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                } else if (Build.VERSION.SDK_INT == 29) {
+                    b.setDeviceCredentialAllowed(true);
+                } else {
+                    b.setNegativeButton("Use phone PIN", getMainExecutor(), new android.content.DialogInterface.OnClickListener() {
+                        public void onClick(android.content.DialogInterface d, int w) { confirmWithLock(title, end); }
+                    });
+                }
+                b.build().authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                    new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { end.done(true, null); }
+                        @Override public void onAuthenticationError(int code, CharSequence msg) {
+                            if (code == 10 || code == 5) { end.done(false, "cancel"); return; }   // closed by the person / the system
+                            if (code == 13) return;                                                // "Use phone PIN": the button opens it
+                            confirmWithLock(title, end);   // no fingerprint set up, no sensor, too many tries: the screen lock instead
+                        }
+                    });
+                return;
+            } catch (Throwable t) { /* the screen lock instead */ }
+        }
+        confirmWithLock(title, end);
+    }
+
+    /** Android 7-9 (and a fallback): the phone's own screen-lock check, which takes the fingerprint on most phones. */
+    @SuppressWarnings("deprecation")
+    private void confirmWithLock(String title, AuthDone end) {
+        try {
+            android.app.KeyguardManager k = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            Intent i = k == null ? null : k.createConfirmDeviceCredentialIntent(title, "Use your fingerprint, face or phone PIN");
+            if (i == null) { end.done(false, "nolock"); return; }
+            prompting = true;
+            pendingAuth = end;
+            startActivityForResult(i, REQ_CONFIRM);
+        } catch (Throwable t) { end.done(false, "error"); }
+    }
+
+    private void bioAnswer(String id, String json) {
+        if (web != null) web.evaluateJavascript("window.__doravoBio&&window.__doravoBio(" + jsString(id) + "," + jsString(json) + ")", null);
+    }
+    private static String bioError(String e) { return "{\"ok\":false,\"error\":\"" + (e == null ? "error" : e.replaceAll("[^a-z]", "")) + "\"}"; }
+    private static String b64(String v) { return v == null ? "" : v.replaceAll("[^A-Za-z0-9+/=_-]", ""); }
+
+    /** Turn on (enrol) or sign in / confirm (sign): only for the Doravo page itself, and only Doravo's own challenge text. */
+    private void bioRun(final String id, final String text, final boolean enrol) {
+        String url = web.getUrl();
+        if (popupWeb != null || url == null || !isDoravo(Uri.parse(url)) || !text.startsWith("doravo-app-key|") || text.length() > 300) {
+            bioAnswer(id, bioError("error"));
+            return;
+        }
+        if (!BioKey.canAuthenticate(this)) { bioAnswer(id, bioError("nolock")); return; }
+        if (enrol) {
+            final String[] made;
+            try { made = BioKey.create(prefs); } catch (Throwable t) { bioAnswer(id, bioError("error")); return; }
+            authenticate("Turn on fingerprint / face sign-in", new AuthDone() { public void done(boolean ok, String e) {
+                if (!ok) { BioKey.forget(prefs); bioAnswer(id, bioError(e)); return; }
+                try {
+                    String sig = BioKey.sign(text);
+                    bioAnswer(id, "{\"ok\":true,\"keyId\":\"" + b64(made[0]) + "\",\"publicKey\":\"" + b64(made[1]) + "\",\"signature\":\"" + b64(sig) + "\"}");
+                } catch (Throwable t) { BioKey.forget(prefs); bioAnswer(id, bioError("error")); }
+            }});
+            return;
+        }
+        if (!BioKey.hasKey(prefs)) { bioAnswer(id, bioError("nokey")); return; }
+        final String keyId = b64(BioKey.keyId(prefs));
+        try {
+            // the phone was unlocked or the app lock was passed a few seconds ago: no second scan
+            bioAnswer(id, "{\"ok\":true,\"keyId\":\"" + keyId + "\",\"signature\":\"" + b64(BioKey.sign(text)) + "\"}");
+            return;
+        } catch (BioKey.Invalid e) {
+            BioKey.forget(prefs); bioAnswer(id, bioError("invalid")); return;
+        } catch (BioKey.NeedsAuth e) {
+            // the scan first, below
+        } catch (Throwable t) {
+            bioAnswer(id, bioError("error")); return;
+        }
+        authenticate("Sign in to Doravo", new AuthDone() { public void done(boolean ok, String e) {
+            if (!ok) { bioAnswer(id, bioError(e)); return; }
+            try {
+                bioAnswer(id, "{\"ok\":true,\"keyId\":\"" + keyId + "\",\"signature\":\"" + b64(BioKey.sign(text)) + "\"}");
+            } catch (BioKey.Invalid x) { BioKey.forget(prefs); bioAnswer(id, bioError("invalid")); }
+            catch (Throwable t) { bioAnswer(id, bioError("error")); }
+        }});
+    }
+
+    /** The lock screen: the Doravo mark, "Doravo is locked", one Unlock button. Nothing behind it shows or can be pressed. */
+    private void showLock() {
+        if (lock != null) return;
+        lockAutoTried = false;
+        Ui.Palette p = pal;
+        lock = new FrameLayout(this);
+        lock.setBackgroundColor(p.bg);
+        lock.setClickable(true);
+        lock.setFocusable(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setPadding(dp(32), dp(32), dp(32), dp(32));
+        FrameLayout badge = new FrameLayout(this);
+        View halo = new View(this);
+        android.graphics.drawable.GradientDrawable h = new android.graphics.drawable.GradientDrawable();
+        h.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        h.setColor(p.accentSoft);
+        halo.setBackground(h);
+        badge.addView(halo, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        ImageView mark = new ImageView(this);
+        try { mark.setImageResource(R.mipmap.ic_launcher_foreground); } catch (Exception ignored) { }
+        mark.setColorFilter(p.accent);
+        badge.addView(mark, new FrameLayout.LayoutParams(dp(96), dp(96), Gravity.CENTER));
+        col.addView(badge, new LinearLayout.LayoutParams(dp(96), dp(96)));
+        TextView title = new TextView(this);
+        title.setText("Doravo is locked");
+        title.setTextSize(22);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        title.setTextColor(p.text);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(18), 0, dp(6));
+        col.addView(title);
+        lockBody = new TextView(this);
+        lockBody.setText("Use your fingerprint or face to open Doravo.");
+        lockBody.setTextSize(15);
+        lockBody.setLineSpacing(0, 1.3f);
+        lockBody.setTextColor(p.muted);
+        lockBody.setGravity(Gravity.CENTER);
+        lockBody.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        col.addView(lockBody, new LinearLayout.LayoutParams(Math.min(dp(340), getResources().getDisplayMetrics().widthPixels - dp(64)), ViewGroup.LayoutParams.WRAP_CONTENT));
+        lockButton = new Button(this);
+        lockButton.setText("Unlock");
+        Ui.styleButton(lockButton, p, true);
+        lockButton.setOnClickListener(new View.OnClickListener() { public void onClick(View b) { Ui.haptic(b, Ui.TICK); unlockNow(); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(24);
+        col.addView(lockButton, lp);
+        lock.addView(col, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(lock, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        updateBack();
+    }
+
+    private void unlockNow() {
+        if (lock == null || prompting) return;
+        if (!BioKey.canAuthenticate(this)) { hideLock(); return; }   // the screen lock was removed: nothing to check with
+        authenticate("Unlock Doravo", new AuthDone() { public void done(boolean ok, String e) {
+            if (ok) { hideLock(); return; }
+            if ("nolock".equals(e)) { hideLock(); return; }
+            if (lockBody != null) lockBody.setText("Press Unlock and use your fingerprint, face or phone PIN.");
+        }});
+    }
+
+    private void hideLock() {
+        if (lock == null) return;
+        final View l = lock;
+        lock = null;
+        lockBody = null;
+        lockButton = null;
+        hiddenAt = 0L;
+        l.animate().alpha(0f).setDuration(200).withEndAction(new Runnable() { public void run() { root.removeView(l); } }).start();
+        updateBack();
     }
 
     /** Android 13+: notifications need the person's yes. Asked once, after sign-in (never during an exam). */
@@ -1316,6 +1567,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == REQ_CONFIRM) {   // 1.6.0: the phone's screen-lock check
+            AuthDone d = pendingAuth;
+            pendingAuth = null;
+            if (d != null) d.done(result == RESULT_OK, result == RESULT_OK ? null : "cancel");
+            return;
+        }
         if (request != REQ_FILE) { super.onActivityResult(request, result, data); return; }
         Uri[] picked = null;
         if (result == RESULT_OK) {
@@ -1401,7 +1658,7 @@ public class MainActivity extends Activity {
      */
     private void updateBack() {
         if (Build.VERSION.SDK_INT < 33 || web == null) return;
-        boolean need = sheet.isShowing() || customView != null || popupBox != null || web.canGoBack();
+        boolean need = lock != null || sheet.isShowing() || customView != null || popupBox != null || web.canGoBack();
         if (backCallback == null) backCallback = Build.VERSION.SDK_INT >= 34 ? new BackAnim() : new OnBackInvokedCallback() {
             @Override public void onBackInvoked() { goBack(); }
         };
@@ -1436,6 +1693,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() { goBack(); }   // Android 12 and older
 
     private void goBack() {
+        if (lock != null) { moveTaskToBack(true); return; }   // 1.6.0: locked: Back leaves the app
         if (sheet.isShowing()) { sheet.dismiss(); return; }
         if (customView != null) { hideCustomView(); return; }
         if (popupBox != null) { closePopup(true); return; }
