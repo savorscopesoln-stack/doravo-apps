@@ -1,0 +1,3 @@
+# Keep the v1 embedded license and Windows launcher stable across Git checkouts.
+public/face/LICENSE text eol=crlf
+start.cmd text eol=crlf

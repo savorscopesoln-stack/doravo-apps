@@ -36,6 +36,18 @@ def fetch(url, path):
         shutil.copyfileobj(response, out)
 
 
+def payload_bytes(path):
+    data = path.read_bytes()
+    rel = path.relative_to(ROOT).as_posix()
+    # The v1 template historically embedded this third-party license with CRLF.
+    # Git can normalize it to LF, so restore CRLF explicitly to preserve the published hash.
+    if rel == "public/face/LICENSE":
+        return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n").replace(b"\n", b"\r\n")
+    if path.suffix.lower() in {".js", ".json", ".html", ".css", ".txt", ".md"}:
+        return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return data
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", default=str(Path.home() / ".cache" / "doravo-windows-build"))
@@ -61,7 +73,7 @@ def main():
             info = zipfile.ZipInfo(rel, (1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
-            z.writestr(info, p.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            z.writestr(info, payload_bytes(p), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     shutil.copy2(ROOT / "public-key.txt", LAUNCHER / "public-key.txt")
     if not args.skip_tests:
         subprocess.run(["go", "test", "./..."], cwd=LAUNCHER, check=True)
