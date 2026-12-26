@@ -7,6 +7,7 @@
 #   apps/kiosk/package.json:     version                               -> new exam kiosk
 # Only the app whose version went up is rebuilt; the others are copied from the previous release.
 # Website-only changes (frontend/, backend/) never start it: the apps show the live site, so they get those at once.
+# Offline template source fixes rerun the release check, so a failed app release can be retried after a fix.
 # It can also be started by hand: Actions > "Release the apps" > Run workflow.
 #
 # One-time setup (Settings > Secrets and variables > Actions > New repository secret):
@@ -25,6 +26,8 @@ on:
       - apps/android/app.properties
       - apps/windows/package.json
       - apps/kiosk/package.json
+      - apps/offline-server/source/**
+      - apps/offline-server/prepare-template.mjs
       - apps/release/**
       - .github/workflows/apps-release.yml
   workflow_dispatch:
@@ -212,6 +215,12 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.check.outputs.kiosk == 'true'
         with: { name: kiosk, path: apps/kiosk/out }
+      - name: Verify the downloaded kiosk artifact
+        if: needs.check.outputs.kiosk == 'true'
+        run: |
+          KIOSK_VERSION=$(node -p "require('./apps/kiosk/package.json').version")
+          ls -lah apps/kiosk/out
+          test -s "apps/kiosk/out/Doravo-Exam-Kiosk-$KIOSK_VERSION.exe"
       - name: Publish the release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
