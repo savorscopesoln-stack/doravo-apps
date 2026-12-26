@@ -1,5 +1,5 @@
 /* electron-builder afterPack: put the Doravo icon and version details on "Doravo Core.exe".
-   (signAndEditExecutable is off so the build runs on Linux without Wine; resedit does it in JS.) */
+   (resedit edits the icon/version in JS; signing is disabled separately.) */
 const fs = require("fs");
 const path = require("path");
 

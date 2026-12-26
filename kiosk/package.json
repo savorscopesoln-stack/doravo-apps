@@ -1,0 +1,25 @@
+{
+  "name": "doravo-exam-kiosk",
+  "productName": "Doravo Exam Kiosk",
+  "version": "1.0.0",
+  "description": "Doravo's configurable Windows exam browser for schools and students",
+  "author": "Doravo <info@doravocore.co.ke>",
+  "homepage": "https://www.doravocore.co.ke",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "app/main.js",
+  "scripts": { "start": "electron .", "test": "node --test test/*.test.js", "dist": "electron-builder --win portable --x64 --publish never" },
+  "build": {
+    "appId": "ke.co.doravocore.examkiosk",
+    "productName": "Doravo Exam Kiosk",
+    "copyright": "© 2026 Doravo",
+    "directories": { "output": "out", "buildResources": "buildres" },
+    "files": ["app/**/*", "package.json"],
+    "extraResources": [{ "from": "resources", "to": ".", "filter": ["**/*"] }],
+    "electronLanguages": ["en-US"],
+    "compression": "normal",
+    "win": { "icon": "buildres/icon.ico", "signExecutable": false, "target": [{ "target": "portable", "arch": ["x64"] }] },
+    "portable": { "artifactName": "Doravo-Exam-Kiosk-${version}.exe" }
+  },
+  "devDependencies": { "electron": "45.6.1", "electron-builder": "26.18.0" }
+}

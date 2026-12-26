@@ -1,7 +1,7 @@
 {
   "name": "doravo-core",
   "productName": "Doravo Core",
-  "version": "1.5.0",
+  "version": "1.7.0",
   "description": "Doravo Core school management system for Windows",
   "author": "Doravo <info@doravocore.co.ke>",
   "homepage": "https://www.doravocore.co.ke",
@@ -25,6 +25,7 @@
       "app/**/*",
       "package.json"
     ],
+    "extraResources": [{ "from": "resources", "to": ".", "filter": ["**/*"] }],
     "electronLanguages": [
       "en-US"
     ],
@@ -32,7 +33,7 @@
     "afterPack": "./buildres/afterPack.js",
     "win": {
       "icon": "buildres/icon.ico",
-      "signAndEditExecutable": false,
+      "signExecutable": false,
       "target": [
         {
           "target": "nsis",

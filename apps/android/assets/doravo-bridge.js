@@ -7,6 +7,11 @@
   var N = window.DoravoNative;
   if (!N) return;
   window.__doravoBridge = 1;
+  if (N.saveSchoolServer) {
+    var schoolWait = {};
+    window.__doravoSchoolServerResult = function (id, ok, message) { var p = schoolWait[id]; if (!p) return; clearTimeout(p.timer); delete schoolWait[id]; if (ok) p.resolve({ saved: true, message: message }); else p.reject(new Error(message || 'Could not save the school server.')); };
+    window.DoravoSchoolServer = { saveSchoolServer: function (envelope, name) { return new Promise(function (resolve, reject) { var id = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 10); var timer = setTimeout(function () { if (!schoolWait[id]) return; delete schoolWait[id]; reject(new Error('Saving timed out. Check Downloads/Doravo and try again.')); }, 120000); schoolWait[id] = { resolve: resolve, reject: reject, timer: timer }; try { N.saveSchoolServer(envelope, name, id); } catch (e) { clearTimeout(timer); delete schoolWait[id]; reject(e); } }); } };
+  }
 
   var blobs = {};
   var create = URL.createObjectURL, revoke = URL.revokeObjectURL;

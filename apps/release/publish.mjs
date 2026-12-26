@@ -47,11 +47,12 @@ const winPkg = JSON.parse(fs.readFileSync(path.join(APPS, "windows/package.json"
 const props = Object.fromEntries(fs.readFileSync(path.join(APPS, "android/app.properties"), "utf8")
   .split(/\r?\n/).filter((l) => /^\w+=/.test(l)).map((l) => [l.split("=")[0], l.slice(l.indexOf("=") + 1).trim()]));
 const WIN_V = winPkg.version;
+const KIOSK_V = JSON.parse(fs.readFileSync(path.join(APPS, "kiosk/package.json"), "utf8")).version;
 const AND_V = props.versionName;
 const AND_CODE = parseInt(props.versionCode, 10);
 const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-const VERSION = newer(AND_V, WIN_V) ? AND_V : WIN_V;
-const TAG = `v${VERSION}`;
+let VERSION = newer(AND_V, WIN_V) ? AND_V : WIN_V;
+let TAG = `v${VERSION}`;
 const dl = (tag, name) => `https://github.com/${REPO}/releases/download/${tag}/${name}`;   // written into the update files: always the real GitHub
 
 const winFiles = {
@@ -61,6 +62,10 @@ const winFiles = {
   portable: path.join(APPS, `windows/out/Doravo-Core-${WIN_V}-portable.exe`),
 };
 const andFiles = { apk: path.join(APPS, `android/out/Doravo-Core-${AND_V}.apk`) };
+const andAab = path.join(APPS, `android/out/Doravo-Core-${AND_V}.aab`);
+const kioskFiles = { exe: path.join(APPS, `kiosk/out/Doravo-Exam-Kiosk-${KIOSK_V}.exe`) };
+const templateFile = path.join(APPS, 'offline-server/Doravo-School-Server-template.exe');
+const templateName = 'Doravo-School-Server-template-v1.exe';
 const have = (o) => Object.values(o).every((f) => fs.existsSync(f));
 if (have(winFiles) && !fs.readFileSync(winFiles.latestYml, "utf8").includes(`version: ${WIN_V}`)) die(`windows/out/latest.yml is not for ${WIN_V}. Rebuild Windows (npm run dist).`);
 
@@ -103,10 +108,15 @@ const files = new Map();   // name -> Buffer
 const add = (name, buf) => files.set(name, buf);
 
 const prev = DRY && !TOKEN ? await previousRelease().catch(() => null) : await previousRelease();
-if (prev && prev.tag_name === TAG && !flag("--replace")) die(`Release ${TAG} already exists. Raise the version (Android versionName + versionCode, Windows package.json), rebuild, and run again.`);
 const prevAnd = await assetJson(prev, "latest-android.json");
 const prevPort = await assetJson(prev, "latest-portable.json");
+const prevKiosk = await assetJson(prev, "latest-kiosk.json");
 const prevWinV = prevPort && prevPort.version;
+if (prev && prev.tag_name === TAG && !flag("--replace")) {
+  const androidChanged = !prevAnd || AND_CODE > prevAnd.versionCode, windowsChanged = !prevPort || newer(WIN_V, prevPort.version), kioskChanged = !prevKiosk || newer(KIOSK_V, prevKiosk.version);
+  if (kioskChanged && !androidChanged && !windowsChanged) { const v = VERSION.split(".").map(Number); VERSION = `${v[0]}.${v[1]}.${(v[2] || 0) + 1}`; TAG = `v${VERSION}`; }
+  else die(`Release ${TAG} already exists. Raise the version (Android versionName + versionCode, Windows package.json), rebuild, and run again.`);
+}
 
 say(`Repository: ${REPO}\nRelease:    ${TAG}${DRY ? "  (dry run)" : ""}\nPrevious:   ${prev ? prev.tag_name : "none"}\n`);
 
@@ -117,13 +127,17 @@ if (have(andFiles) && (!prevAnd || AND_CODE > prevAnd.versionCode)) {
   const name = `Doravo-Core-${AND_V}.apk`;
   add(name, apk);
   add("Doravo-Core.apk", apk);
+  if (fs.existsSync(andAab)) add(path.basename(andAab), fs.readFileSync(andAab));
   android = { version: AND_V, versionCode: AND_CODE, file: name, url: dl(TAG, name), sha256: sha(apk), size: apk.length };
+  if (fs.existsSync(andAab)) android.aab = path.basename(andAab);
   say(`Android  ${AND_V} (versionCode ${AND_CODE}): new`);
 } else if (prevAnd) {
   if (have(andFiles) && AND_CODE <= prevAnd.versionCode && AND_V !== prevAnd.version) die(`Android versionCode ${AND_CODE} is not higher than the released ${prevAnd.versionCode}. Raise versionCode in apps/android/app.properties.`);
   const apk = await assetBuf(prev, prevAnd.file);
   add(prevAnd.file, apk);
   add("Doravo-Core.apk", apk);
+  const previousAab = prevAnd.aab || `Doravo-Core-${prevAnd.version}.aab`;
+  if (prev.assets.some((a) => a.name === previousAab)) add(previousAab, await assetBuf(prev, previousAab));
   android = { ...prevAnd, url: dl(TAG, prevAnd.file) };
   say(`Android  ${prevAnd.version}: unchanged, copied from ${prev.tag_name}`);
 } else die(`apps/android/out/Doravo-Core-${AND_V}.apk is missing. Build it: bash apps/android/build.sh`);
@@ -156,13 +170,35 @@ if (have(winFiles) && (!prevWinV || newer(WIN_V, prevWinV))) {
   say(`Windows  ${prevWinV}: unchanged, copied from ${prev.tag_name}`);
 } else die(`The Windows files for ${WIN_V} are missing in apps/windows/out. Build them: cd apps/windows && npm run dist`);
 
+// Exam kiosk (portable; it deliberately does not auto-update during an exam)
+if (have(kioskFiles) && (!prevKiosk || newer(KIOSK_V, prevKiosk.version))) {
+  const exe = fs.readFileSync(kioskFiles.exe), name = path.basename(kioskFiles.exe);
+  add(name, exe); add("Doravo-Exam-Kiosk.exe", exe);
+  add("latest-kiosk.json", Buffer.from(JSON.stringify({ version: KIOSK_V, file: name, url: dl(TAG, name), sha256: sha(exe), size: exe.length, released: new Date().toISOString() }, null, 2) + "\n"));
+  say(`Kiosk    ${KIOSK_V}: new`);
+} else if (prevKiosk) {
+  if (have(kioskFiles) && !newer(KIOSK_V, prevKiosk.version) && KIOSK_V !== prevKiosk.version) die(`Kiosk ${KIOSK_V} is older than the released ${prevKiosk.version}.`);
+  const exe = await assetBuf(prev, prevKiosk.file); add(prevKiosk.file, exe); add("Doravo-Exam-Kiosk.exe", exe);
+  add("latest-kiosk.json", Buffer.from(JSON.stringify({ ...prevKiosk, url: dl(TAG, prevKiosk.file) }, null, 2) + "\n"));
+  say(`Kiosk    ${prevKiosk.version}: unchanged, copied from ${prev.tag_name}`);
+} else die(`apps/kiosk/out/Doravo-Exam-Kiosk-${KIOSK_V}.exe is missing. Build it: cd apps/kiosk && npm run dist`);
+
+// Generic offline template (built in CI; never committed as source). It is also published to a dedicated prerelease for website builds.
+let template = null;
+if (fs.existsSync(templateFile)) template = fs.readFileSync(templateFile);
+else if (prev && prev.assets.some((a) => a.name === templateName)) template = await assetBuf(prev, templateName);
+if (template) {
+  add(templateName, template);
+  add('latest-school-server.json', Buffer.from(JSON.stringify({ version: 'v1', file: templateName, url: dl(TAG, templateName), sha256: sha(template), size: template.length, released: new Date().toISOString() }, null, 2) + '\n'));
+} else if (process.env.GITHUB_ACTIONS === 'true') die(`The generic offline template is missing. Run the template job before publishing.`);
+
 // checksums
-const sums = [...files.entries()].filter(([n]) => /\.(exe|apk)$/.test(n)).map(([n, b]) => `${sha(b)}  ${n}`).join("\n") + "\n";
+const sums = [...files.entries()].filter(([n]) => /\.(exe|apk|aab)$/.test(n)).map(([n, b]) => `${sha(b)}  ${n}`).join("\n") + "\n";
 add("SHA256SUMS.txt", Buffer.from(sums));
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
-for (const [n, b] of files) if (!/\.(exe|apk|blockmap)$/.test(n)) fs.writeFileSync(path.join(OUT, n), b);
+for (const [n, b] of files) if (!/\.(exe|apk|aab|blockmap)$/.test(n)) fs.writeFileSync(path.join(OUT, n), b);
 say(`\nFiles (${files.size}):`);
 for (const [n, b] of files) say(`  ${n.padEnd(44)} ${(b.length / 1048576).toFixed(1).padStart(7)} MB`);
 if (DRY) { say(`\nDry run: the update files are in ${path.relative(process.cwd(), OUT)}. Nothing was uploaded.`); process.exit(0); }
@@ -179,7 +215,7 @@ if (commits.status === 409) {
 
 const notes = opt("--notes") || `Doravo Core apps ${VERSION}.\n\nInstalled apps update themselves. New installs: download Doravo-Core.apk (Android), Doravo-Core-Setup.exe (Windows) or Doravo-Core-Portable.exe (Windows, no installing).`;
 // 1.3.0: a fixed last line the website reads (landing page: the version of each app on GitHub)
-const notesWithVersions = `${notes.trim()}\n\nApp versions: Android ${AND_V}, Windows ${WIN_V}.`;
+const notesWithVersions = `${notes.trim()}\n\nApp versions: Android ${AND_V}, Windows ${WIN_V}, Kiosk ${KIOSK_V}.`;
 let rel;
 if (prev && prev.tag_name === TAG) rel = prev;   // --replace
 else {

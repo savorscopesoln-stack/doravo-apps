@@ -8,6 +8,7 @@ The site recognises the apps by ` DoravoApp/<version> (Android)` / ` (Windows)` 
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.7.0 (Android versionCode 8 and Windows) | December 2026 | Both regular apps bundle the generic offline school-server EXE and save a school-personalized copy using a small signed configuration. See `CHANGES-1.7.0.md`. |
 | 1.6.0 (Android versionCode 7, Android only) | December 2026 (website update 77) | One fingerprint or face scan signs you in (the app's own key in the phone's secure hardware; website passkeys do not work in a WebView); app lock on opening and after 3 minutes away while signed in; no "You are offline" / "Back online" messages. See `CHANGES-1.6.0.md`. |
 | 1.5.0 (Android versionCode 6) | December 2026 (website update 35) | Live Classes: microphone allowed on Doravo pages in both apps; Windows can share the screen (system picker). See `CHANGES-1.5.0.md`. |
 | 1.4.1 (Windows only) | December 2026 | Fix for the "isDestroyed at BrowserWindow.fit" error on resize; main-process errors go to a log file. See `CHANGES-1.4.1.md`. |
@@ -16,6 +17,11 @@ The site recognises the apps by ` DoravoApp/<version> (Android)` / ` (Windows)` 
 | 1.2.0 (Android versionCode 3) | December 2026 (update 30) | In-app updater: new versions download in the background and install when the app is closed (Android: after leaving it). Downloads moved from Drive to GitHub Releases. |
 | 1.1.0 (Android versionCode 2) | December 2026 (update 28) | Loading screen instead of a blank window while the site loads; thin progress bar for later full page loads; the page theme (light or dark) is remembered for the next start. |
 | 1.0.0 (versionCode 1) | December 2026 (update 25) | First release. |
+
+### Doravo Exam Kiosk and the offline school server
+
+- `kiosk/` is a separate Windows x64 exam browser (1.0.0), with configurable school URLs, LAN certificate pinning, quit password, reload/clock and network rules. It supports the same SEB-required assessments without replacing Safe Exam Browser. See `kiosk/README.md`.
+- `offline-server/` contains the source for the generic Windows school-server template. GitHub builds it from source and stages identical copies into the regular Android and Windows apps and kiosk; no EXE is committed. The apps append a signed school configuration locally. The generic file refuses to start without that configuration. See `offline-server/README.md`.
 
 ### The loading screen (1.1.0)
 
@@ -57,14 +63,16 @@ Code: `android/src/ke/co/doravocore/app/Updater.java`, `UpdateJob.java`, `Update
 **Automatic (normal way).** Raise the version and push to `main`:
 
 - `apps/android/app.properties`: `versionCode` +1 **and** `versionName` (for example 3 → 4 and 1.2.0 → 1.2.1);
-- `apps/windows/package.json`: `version` (for example 1.2.0 → 1.2.1).
+- `apps/windows/package.json`: `version` (for example 1.2.0 → 1.2.1);
+- `apps/kiosk/package.json`: `version` when the exam kiosk changes (for example 1.0.0 → 1.0.1).
 
-The push starts `.github/workflows/apps-release.yml`. Its first job (`apps/release/what-to-build.mjs`) compares those versions with the latest GitHub release and builds **only the app whose version went up**; the other app is copied from the previous release. Then `publish.mjs` publishes the release `v<highest version>`. Within 3 hours every open app has it, and it installs the next time the user leaves or closes the app.
+The push starts `.github/workflows/apps-release.yml`. Its first job (`apps/release/what-to-build.mjs`) compares those versions with the latest GitHub release and builds **only the app whose version went up**; unchanged apps are copied from the previous release. A separate job builds the generic offline template from Go/Node source and passes the verified artifact to the native builds. Then `publish.mjs` publishes the release `v<highest version>` (or a new patch tag for a kiosk-only change). Within 3 hours every open regular app has it, and it installs the next time the user leaves or closes the app. The kiosk deliberately does not auto-update during exams.
 
 - Pushes that change only `frontend/` or `backend/` never start a release, and need none: the apps show the live site. Deploy the website as usual.
 - A push that edits those two files without raising a version runs the check and stops with "Nothing to release".
-- The workflow can also be started by hand: **Actions › Release the apps › Run workflow**.
-- One-time setup is at the top of the workflow file: three secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`) and *Read and write* workflow permissions. Never commit `android/keys/`: the repository is public (the root `.gitignore` excludes it).
+- The workflow can also be started by hand: **Actions › Release the apps › Run workflow**. It publishes only when a version is new; to release again, raise the relevant version first.
+- First run **Actions › Build offline school-server template** if the website needs the static template before the first app release. It publishes the generic template to the dedicated prerelease `school-server-template-v1`; this does not replace the latest app release.
+- One-time setup is at the top of the workflow file: three secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`) and *Read and write* workflow permissions. Never commit `android/keys/`: the repository is public (the root `.gitignore` excludes it). No prebuilt APK, AAB, installer or template belongs in Git.
 
 **From your own computer (fallback).** Build (`bash android/build.sh`; in `windows/`, `npm run dist`), check with `node release/publish.mjs --dry-run` (writes everything to `release/out/` without uploading), then `GITHUB_TOKEN=<token> node release/publish.mjs --notes "What changed"`. The token is a fine-grained GitHub token for `doravo-apps` with **Contents: read and write**. The script makes a draft release, uploads every file and publishes it as *latest*; it refuses to reuse a tag or to publish an Android build whose versionCode was not raised. `--replace` re-creates a release with the same tag (only for a broken upload).
 
@@ -75,7 +83,7 @@ The push starts `.github/workflows/apps-release.yml`. Its first job (`apps/relea
 - Package `ke.co.doravocore.app`, minSdk 24 (Android 7.0), targetSdk 36. Written in plain Java with a WebView; no Gradle.
 - `assets/doravo-bridge.js` passes blob and data downloads, FileSaver, jsPDF and `window.print` to `DoravoNative` (MainActivity). Files go to `Downloads/Doravo` (MediaStore on Android 10+; `SavedFilesProvider` on 7–9).
 - **Build:** `bash build.sh` (about 6 s). It needs the toolchain in `$ANDROID_TOOLS` (default `/home/user/.cache/android`): build-tools 36 in `bt/`, `android-36/android.jar`, JDK 17 in `jdk/` and `bundletool.jar`. Output: `out/Doravo-Core-<ver>.apk` and `.aab`.
-- **New version:** raise `versionCode` (by 1) and `versionName` in `app.properties`, rebuild, then replace `frontend/public/downloads/Doravo-Core.apk` and the Drive file, and update `APP_VERSION` in `landingContent.js`.
+- **New version:** raise `versionCode` (by 1) and `versionName` in `app.properties`, then push to `main`. GitHub builds and publishes the signed APK and AAB; the website download redirects to GitHub Releases. Do not upload a prebuilt APK or AAB to Git or Drive.
 - `test/bridge_test.py` (Playwright) checks the download bridge.
 
 ### Release key: keep it safe
@@ -112,7 +120,7 @@ Sources: developer.android.com/developer-verification and the Android Developers
 
   Output: `out/Doravo-Core-Setup-<ver>.exe` and `out/Doravo-Core-<ver>-portable.exe`. On a machine with less than 2 GB of RAM, 7-Zip runs out of memory at `-mx=9`; wrap the `7za` binary in `~/.cache/electron-builder/7zip*/…/bin/` so it adds `-mmt=1 -md=32m`.
 - **New version:** see *Publishing a new version* above. Drive is no longer used for app downloads.
-- **Code signing (recommended):** an OV or EV code-signing certificate, or Azure Trusted Signing, removes the "Windows protected your PC" warning. Set `win.signAndEditExecutable` back to `true` and configure electron-builder's signing.
+- **Code signing (recommended):** an OV or EV code-signing certificate, or Azure Trusted Signing, removes the "Windows protected your PC" warning. Configure electron-builder signing and set `win.signExecutable` to `true` when a trusted certificate is available. The current GitHub workflow builds unsigned Windows apps unless signing is configured.
 
 ## Where the files are
 
@@ -121,11 +129,14 @@ Every release on https://github.com/savorscopesoln-stack/doravo-apps/releases ho
 | File | Used by |
 |---|---|
 | `Doravo-Core-<v>.apk`, `latest-android.json` | Android updater |
+| `Doravo-Core-<v>.aab` | Google Play upload, when built by CI |
 | `Doravo-Core.apk` | website **Download for Android** |
 | `Doravo-Core-Setup-<v>.exe`, `.blockmap` (also the previous one), `latest.yml` | Windows installer updater |
 | `Doravo-Core-Setup.exe` | website **Download the installer** |
 | `Doravo-Core-<v>-portable.exe`, `latest-portable.json` | portable updater |
 | `Doravo-Core-Portable.exe` | website **Download portable** |
+| `Doravo-Exam-Kiosk-<v>.exe`, `Doravo-Exam-Kiosk.exe`, `latest-kiosk.json` | exam kiosk |
+| `Doravo-School-Server-template-v1.exe`, `latest-school-server.json` | generic offline template (not for direct school use) |
 | `SHA256SUMS.txt` | checksums |
 
 The 1.1.0 files on Drive (`1WK066pTJO2GXSgJrGbrAEzT1FgeDduR2`, `1HTBULk3buIFZj-lUwfUqEWpcuXXAyfdy`, `1m0CL27nYwNyDTY9VjvSitWCWtcqle8ld`) are no longer linked from the website.

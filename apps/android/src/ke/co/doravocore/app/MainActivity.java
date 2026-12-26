@@ -61,6 +61,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -1023,6 +1024,41 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ the bridge used by the page
 
     private class Bridge {
+        @JavascriptInterface
+        public void saveSchoolServer(final String envelope, final String name, final String id) {
+            if (!trusted) return;
+            final String safeId = id == null ? "" : id.replaceAll("[^A-Za-z0-9_-]", "");
+            final String safeName = name == null ? "" : name;
+            new Thread(new Runnable() { public void run() {
+                String error = null;
+                try {
+                    if (envelope == null || envelope.length() > 65536 || !safeName.matches("[A-Za-z0-9_.-]+\\.exe")) throw new IllegalArgumentException("Invalid school server configuration.");
+                    org.json.JSONObject parsed = new org.json.JSONObject(envelope);
+                    if (parsed.optInt("v") != 1 || parsed.optString("payload", "").isEmpty() || parsed.optString("signature", "").isEmpty()) throw new IllegalArgumentException("Invalid school server signature envelope.");
+                    byte[] bytes = envelope.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    byte[] magic = "DORAVO-SCHOOL-LAN-CONFIG-V1\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+                    byte[] length = ByteBuffer.allocate(8).putLong(bytes.length).array();
+                    String folder = "Downloads/Doravo"; Uri uri = null; OutputStream out = null;
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        ContentValues cv = new ContentValues(); cv.put(MediaStore.Downloads.DISPLAY_NAME, safeName); cv.put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream"); cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Doravo"); cv.put(MediaStore.Downloads.IS_PENDING, 1);
+                        uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv); if (uri == null) throw new IllegalStateException("Could not create the download."); out = getContentResolver().openOutputStream(uri);
+                        if (out == null) throw new IllegalStateException("Could not open the download.");
+                        try (InputStream in = getAssets().open("Doravo-School-Server-template.exe")) { byte[] buffer = new byte[65536]; int n; while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n); } out.write(bytes); out.write(length); out.write(magic); out.close(); out = null;
+                        cv.clear(); cv.put(MediaStore.Downloads.IS_PENDING, 0); getContentResolver().update(uri, cv, null, null);
+                    } else {
+                        File dir; if (granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Doravo"); else { dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Doravo"); folder = "the app's Downloads folder"; }
+                        if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Could not create Downloads/Doravo."); File f;
+                        synchronized (FileNames.class) { f = FileNames.unique(dir, safeName); out = new FileOutputStream(f); }
+                        try (InputStream in = getAssets().open("Doravo-School-Server-template.exe")) { byte[] buffer = new byte[65536]; int n; while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n); } out.write(bytes); out.write(length); out.write(magic); out.close(); out = null;
+                    }
+                    final String savedTo = folder;
+                    ui.post(new Runnable() { public void run() { snack.show("Saved to " + savedTo + ": " + safeName, Snack.SUCCESS); } });
+                } catch (Exception e) { error = e.getMessage() == null ? "Could not save the school server." : e.getMessage(); }
+                final String message = error;
+                ui.post(new Runnable() { public void run() { if (web != null) web.evaluateJavascript("window.__doravoSchoolServerResult&&window.__doravoSchoolServerResult(" + jsString(safeId) + "," + (message == null) + "," + jsString(message == null ? "" : message) + ")", null); } });
+            }}).start();
+        }
+
         @JavascriptInterface
         public void saveFile(String base64, String name, String mime, boolean open) {
             if (!trusted) return;

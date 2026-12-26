@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="doravo_maroon">#8B1E2D</color>
+    <color name="doravo_white">#FFFFFF</color>
+    <!-- the loading screen's background, so the first frame already matches it (update 28) -->
+    <color name="doravo_loading">#F8FAFC</color>
+</resources>

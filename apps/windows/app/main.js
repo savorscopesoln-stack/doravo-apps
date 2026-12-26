@@ -423,6 +423,19 @@ if (!app.requestSingleInstanceLock()) {
     if (notifier._core.validApi(api)) fetch(`${api}/health`, { signal: AbortSignal.timeout(30000) }).catch(() => {});
   };
   const fromSite = (e) => win && !win.isDestroyed() && e.sender === win.webContents && isDoravo(e.sender.getURL());
+  ipcMain.handle("doravo-site-school-server", async (e, envelope, name) => {
+    if (!fromSite(e)) throw new Error("Not allowed.");
+    if (typeof envelope !== "string" || envelope.length > 65536 || !/^[A-Za-z0-9_.-]+\.exe$/i.test(String(name || ""))) throw new Error("Invalid school server configuration.");
+    const parsed = JSON.parse(envelope); if (parsed.v !== 1 || !parsed.payload || !parsed.signature) throw new Error("Invalid school server signature envelope.");
+    const resource = app.isPackaged ? path.join(process.resourcesPath, "Doravo-School-Server-template.exe") : path.join(__dirname, "../resources/Doravo-School-Server-template.exe");
+    if (!fs.existsSync(resource)) throw new Error("This app does not include the offline server. Update Doravo Core.");
+    const r = await dialog.showSaveDialog(win, { title: "Save your configured Windows school server", defaultPath: name, filters: [{ name: "Windows executable", extensions: ["exe"] }] });
+    if (r.canceled || !r.filePath) return { canceled: true };
+    const magic = Buffer.from("DORAVO-SCHOOL-LAN-CONFIG-V1\n", "ascii"), bytes = Buffer.from(envelope), len = Buffer.alloc(8); len.writeBigUInt64BE(BigInt(bytes.length));
+    const out = fs.createWriteStream(r.filePath, { flags: "w" });
+    await new Promise((resolve, reject) => { const src = fs.createReadStream(resource); src.on("error", reject); out.on("error", reject); out.on("finish", resolve); src.pipe(out, { end: false }); src.on("end", () => out.end(Buffer.concat([bytes, len, magic]))); });
+    return { saved: true, path: r.filePath };
+  });
   ipcMain.on("doravo-site-version", (e) => { e.returnValue = VERSION; });
   ipcMain.on("doravo-site", (e, m) => {
     if (!fromSite(e) || !m || typeof m.kind !== "string") return;
@@ -433,6 +446,8 @@ if (!app.requestSingleInstanceLock()) {
     else if (m.kind === "apiBase" && notifier._core.validApi(m.api)) {
       try { if (readState().api !== m.api) fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), api: m.api })); } catch { /* ignore */ }
     } else if (m.kind === "notifications") notifier.start(m.token, m.api, m.path);
+    // 1.5.1: Teacher Docs preview. Windows leaves the window out of screenshots and screen recordings while on.
+    else if (m.kind === "secure") { try { win.setContentProtection(!!m.on); } catch { /* older Windows */ } }
   });
   const openPage = (p) => {
     if (!win || win.isDestroyed()) return;

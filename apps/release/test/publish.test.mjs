@@ -64,9 +64,14 @@ fs.mkdirSync(path.join(apps, "release"), { recursive: true });
 fs.copyFileSync(path.join(HERE, "..", "publish.mjs"), path.join(apps, "release", "publish.mjs"));
 fs.mkdirSync(path.join(apps, "windows/out"), { recursive: true });
 fs.mkdirSync(path.join(apps, "android/out"), { recursive: true });
+fs.mkdirSync(path.join(apps, "kiosk/out"), { recursive: true });
+fs.mkdirSync(path.join(apps, "offline-server"), { recursive: true });
+fs.writeFileSync(path.join(apps, "offline-server/Doravo-School-Server-template.exe"), "generic template");
 const setVersions = (win, and, code) => {
   fs.writeFileSync(path.join(apps, "windows/package.json"), JSON.stringify({ version: win }));
   fs.writeFileSync(path.join(apps, "android/app.properties"), `versionCode=${code}\nversionName=${and}\nminSdk=24\n`);
+  fs.writeFileSync(path.join(apps, "kiosk/package.json"), JSON.stringify({ version: "1.0.0" }));
+  fs.writeFileSync(path.join(apps, "kiosk/out/Doravo-Exam-Kiosk-1.0.0.exe"), "kiosk 1.0.0");
 };
 const buildWin = (v) => {
   const o = path.join(apps, "windows/out");
@@ -75,7 +80,7 @@ const buildWin = (v) => {
   fs.writeFileSync(path.join(o, `Doravo-Core-${v}-portable.exe`), `portable ${v} ` + "y".repeat(900));
   fs.writeFileSync(path.join(o, "latest.yml"), `version: ${v}\npath: Doravo-Core-Setup-${v}.exe\n`);
 };
-const buildAndroid = (v) => fs.writeFileSync(path.join(apps, `android/out/Doravo-Core-${v}.apk`), `apk ${v}`);
+const buildAndroid = (v) => { fs.writeFileSync(path.join(apps, `android/out/Doravo-Core-${v}.apk`), `apk ${v}`); fs.writeFileSync(path.join(apps, `android/out/Doravo-Core-${v}.aab`), `aab ${v}`); };
 const env = { ...process.env, GITHUB_TOKEN: "test-token", DORAVO_GH_API: `http://127.0.0.1:${port}/api`, DORAVO_GH_UPLOADS: `http://127.0.0.1:${port}/uploads`, DORAVO_GH_WEB: `http://127.0.0.1:${port}/web` };
 // async: the fake GitHub runs in this process, so the script must not block it
 const exec = (a, e = env) => new Promise((resolve) => execFile(process.execPath, [path.join(apps, "release/publish.mjs"), ...a], { env: e, encoding: "utf8" },
@@ -99,8 +104,8 @@ try {
     assert.match(out, /Published/);
     const r = releases.find((x) => x.tag_name === "v1.2.0");
     assert.equal(r.draft, false);
-    assert.deepEqual(names("v1.2.0"), ["Doravo-Core-1.2.0-portable.exe", "Doravo-Core-1.2.0.apk", "Doravo-Core-Portable.exe", "Doravo-Core-Setup-1.2.0.exe",
-      "Doravo-Core-Setup-1.2.0.exe.blockmap", "Doravo-Core-Setup.exe", "Doravo-Core.apk", "SHA256SUMS.txt", "latest-android.json", "latest-portable.json", "latest.yml"]);
+    assert.deepEqual(names("v1.2.0"), ["Doravo-Core-1.2.0-portable.exe", "Doravo-Core-1.2.0.aab", "Doravo-Core-1.2.0.apk", "Doravo-Core-Portable.exe", "Doravo-Core-Setup-1.2.0.exe",
+      "Doravo-Core-Setup-1.2.0.exe.blockmap", "Doravo-Core-Setup.exe", "Doravo-Core.apk", "Doravo-Exam-Kiosk-1.0.0.exe", "Doravo-Exam-Kiosk.exe", "Doravo-School-Server-template-v1.exe", "SHA256SUMS.txt", "latest-android.json", "latest-kiosk.json", "latest-portable.json", "latest-school-server.json", "latest.yml"]);
     const and = JSON.parse(asset("v1.2.0", "latest-android.json").data);
     assert.equal(and.versionCode, 3);
     assert.equal(and.url, `https://github.com/${REPO}/releases/download/v1.2.0/Doravo-Core-1.2.0.apk`);
@@ -112,6 +117,9 @@ try {
     assert.match(por.url, /\/releases\/download\/v1\.2\.0\/Doravo-Core-1\.2\.0-portable\.exe$/);
     assert.deepEqual(asset("v1.2.0", "Doravo-Core-Setup.exe").data, asset("v1.2.0", "Doravo-Core-Setup-1.2.0.exe").data);
     assert.match(asset("v1.2.0", "SHA256SUMS.txt").data.toString(), /Doravo-Core-1\.2\.0\.apk/);
+    assert.match(asset("v1.2.0", "SHA256SUMS.txt").data.toString(), /Doravo-Core-1\.2\.0\.aab/);
+    assert.match(asset("v1.2.0", "SHA256SUMS.txt").data.toString(), /Doravo-School-Server-template-v1\.exe/);
+    assert.equal(asset("v1.2.0", "Doravo-School-Server-template-v1.exe").data.toString(), 'generic template');
     assert.match(out, /Apps now see Android 1\.2\.0 \(versionCode 3\)/);
     assert.match(out, /Apps now see Windows 1\.2\.0/);
   });
@@ -128,6 +136,7 @@ try {
     assert.equal(JSON.parse(asset("v1.2.1", "latest-android.json").data).versionCode, 4);
     assert.equal(JSON.parse(asset("v1.2.1", "latest-portable.json").data).version, "1.2.0");
     assert.equal(asset("v1.2.1", "Doravo-Core.apk").data.toString(), "apk 1.2.1");
+    assert.equal(asset("v1.2.1", "Doravo-Core-1.2.1.aab").data.toString(), "aab 1.2.1");
   });
 
   await t("Android version name raised but versionCode not: refused", async () => {
@@ -143,6 +152,7 @@ try {
     assert.ok(names("v1.3.0").includes("Doravo-Core-Setup-1.2.0.exe.blockmap"));
     assert.ok(names("v1.3.0").includes("Doravo-Core-Setup-1.3.0.exe"));
     assert.equal(asset("v1.3.0", "Doravo-Core.apk").data.toString(), "apk 1.2.1");
+    assert.equal(asset("v1.3.0", "Doravo-Core-1.2.1.aab").data.toString(), "aab 1.2.1");
   });
 
   await t("--dry-run uploads nothing and writes the update files to apps/release/out", async () => {
