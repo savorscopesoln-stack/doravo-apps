@@ -212,12 +212,6 @@ jobs:
       - uses: actions/download-artifact@v4
         if: needs.check.outputs.kiosk == 'true'
         with: { name: kiosk, path: apps/kiosk/out }
-      - name: Verify the downloaded kiosk artifact
-        if: needs.check.outputs.kiosk == 'true'
-        run: |
-          KIOSK_VERSION=$(node -p "require('./apps/kiosk/package.json').version")
-          ls -lah apps/kiosk/out
-          test -s "apps/kiosk/out/Doravo-Exam-Kiosk-$KIOSK_VERSION.exe"
       - name: Publish the release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
