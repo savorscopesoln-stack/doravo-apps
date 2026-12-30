@@ -58,6 +58,34 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   let win = null;
 
+  // 1.8.0 exam kiosk: the school's exam mode, remembered by the app itself
+  // (exam-mode.json). While on, the window locks down (kiosk + always on
+  // top + content protection), closing/minimising is refused and escapes
+  // are reported to the page as "doravo:exam-event" (integrity flags).
+  // `saved` carries the switch + schedule the website saved natively;
+  // browsers remember nothing. Staff sign-in (the website gate) releases it.
+  const examFile = () => path.join(app.getPath("userData"), "exam-mode.json");
+  let examCache = null;
+  const examState = () => {
+    if (!examCache) {
+      try { examCache = JSON.parse(fs.readFileSync(examFile(), "utf8")) || {}; } catch { examCache = {}; }
+      if (typeof examCache !== "object" || Array.isArray(examCache)) examCache = {};
+    }
+    return examCache;
+  };
+  const saveExamState = () => { try { fs.writeFileSync(examFile(), JSON.stringify(examState())); } catch { /* ignore */ } };
+  const examKioskOn = () => !!examState().on;
+  const examEventPage = (type) => { try { if (win && !win.isDestroyed()) win.webContents.send("doravo-exam-event", String(type)); } catch { /* ignore */ } };
+  const setExamKiosk = (on) => {
+    examState().on = !!on;
+    saveExamState();
+    if (!win || win.isDestroyed()) return;
+    try {
+      if (on) { win.setKiosk(true); win.setAlwaysOnTop(true, "screen-saver"); win.setContentProtection(true); win.focus(); }
+      else { win.setKiosk(false); win.setAlwaysOnTop(false); try { win.setContentProtection(false); } catch { /* ignore */ } }
+    } catch { /* older Electron */ }
+  };
+
   const isDoravo = (raw) => {
     try {
       const u = new URL(raw);
@@ -393,8 +421,12 @@ if (!app.requestSingleInstanceLock()) {
     });
     nativeTheme.themeSource = theme();
     if (st.maximized) win.maximize();
-    win.on("close", () => saveState(win));
+    win.on("close", (e) => { if (examKioskOn()) { e.preventDefault(); examEventPage("close_attempted"); return; } saveState(win); });
     wire(win);
+    if (examKioskOn()) setExamKiosk(true);   // 1.8.0: re-engage the exam kiosk after a restart
+    win.on("blur", () => { if (examKioskOn() && win && !win.isDestroyed()) { examEventPage("window_blurred"); setTimeout(() => { if (examKioskOn() && win && !win.isDestroyed()) win.focus(); }, 250); } });
+    win.on("minimize", () => { if (examKioskOn() && win && !win.isDestroyed()) { examEventPage("window_minimized"); setTimeout(() => { if (win && !win.isDestroyed() && win.isMinimized()) win.restore(); }, 300); } });
+    win.webContents.on("leave-html-full-screen", () => { if (examKioskOn()) examEventPage("fullscreen_exited"); });
     addLoader(win);
     let zoom = winState.zoomLevel(st);   // Chromium then keeps it for the Doravo site
     win.webContents.on("did-finish-load", () => {
@@ -437,6 +469,7 @@ if (!app.requestSingleInstanceLock()) {
     return { saved: true, path: r.filePath };
   });
   ipcMain.on("doravo-site-version", (e) => { e.returnValue = VERSION; });
+  ipcMain.on("doravo-site-exam-mode-stored", (e) => { if (!fromSite(e)) { e.returnValue = ""; return; } const v = examState().saved; e.returnValue = v && typeof v === "object" ? JSON.stringify(v) : ""; });
   ipcMain.on("doravo-site", (e, m) => {
     if (!fromSite(e) || !m || typeof m.kind !== "string") return;
     const wc = win.webContents;
@@ -446,6 +479,8 @@ if (!app.requestSingleInstanceLock()) {
     else if (m.kind === "apiBase" && notifier._core.validApi(m.api)) {
       try { if (readState().api !== m.api) fs.writeFileSync(stateFile(), JSON.stringify({ ...readState(), api: m.api })); } catch { /* ignore */ }
     } else if (m.kind === "notifications") notifier.start(m.token, m.api, m.path);
+    else if (m.kind === "examKiosk") setExamKiosk(!!m.on);   // 1.8.0: the website gate locks/releases the window
+    else if (m.kind === "examModeStore") { try { const v = JSON.parse(String(m.json || "")); if (v && typeof v === "object" && !Array.isArray(v)) { examState().saved = v; saveExamState(); } } catch { /* ignore */ } }
     // 1.5.1: Teacher Docs preview. Windows leaves the window out of screenshots and screen recordings while on.
     else if (m.kind === "secure") { try { win.setContentProtection(!!m.on); } catch { /* older Windows */ } }
   });

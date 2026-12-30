@@ -4,6 +4,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 const str = (v, max) => String(v == null ? "" : v).slice(0, max);
+/* 1.8.0 exam kiosk signals from the main process, re-dispatched on the page
+   window as "doravo:exam-event" (same as Android + the Exam Kiosk EXE). */
+ipcRenderer.on("doravo-exam-event", (_e, type) => {
+  try { window.dispatchEvent(new CustomEvent("doravo:exam-event", { detail: { type: String(type || "") } })); } catch { /* ignore */ }
+});
 contextBridge.exposeInMainWorld("DoravoDesktop", {
   version: () => ipcRenderer.sendSync("doravo-site-version"),
   signedIn: () => ipcRenderer.send("doravo-site", { kind: "signedIn" }),
@@ -13,4 +18,9 @@ contextBridge.exposeInMainWorld("DoravoDesktop", {
   secure: (on) => ipcRenderer.send("doravo-site", { kind: "secure", on: !!on }),
   saveSchoolServer: (envelope, name) => ipcRenderer.invoke("doravo-site-school-server", String(envelope || ""), String(name || "")),
   notifications: (token, api, path) => ipcRenderer.send("doravo-site", { kind: "notifications", token: str(token, 120), api: str(api, 300), path: str(path, 200) }),
+  /* 1.8.0 exam kiosk: lock/release this window with the school's exam mode,
+     and remember the switch + schedule in the app (browsers keep nothing). */
+  examKiosk: (on) => ipcRenderer.send("doravo-site", { kind: "examKiosk", on: !!on }),
+  examModeStore: (json) => ipcRenderer.send("doravo-site", { kind: "examModeStore", json: str(json, 65536) }),
+  examModeStored: () => ipcRenderer.sendSync("doravo-site-exam-mode-stored"),
 });

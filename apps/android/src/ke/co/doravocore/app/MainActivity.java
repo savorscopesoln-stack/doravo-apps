@@ -4,6 +4,7 @@ import android.Manifest;
 import android.animation.ArgbEvaluator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
@@ -34,6 +35,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.GeolocationPermissions;
@@ -92,6 +94,11 @@ public class MainActivity extends Activity {
 
     private Shell root;
     private WebView web;
+    // Exam kiosk (1.8.0): the school's exam mode, remembered by the app itself.
+    private boolean examKioskOn;        // desired state (persisted): screen-pinned + immersive while true
+    private boolean examKioskPinned;    // lock-task is (or was, before an escape) engaged
+    private boolean examScreenKept;     // we set FLAG_KEEP_SCREEN_ON for the exam
+    private final Runnable examWatchdog = new Runnable() { public void run() { examWatchdogTick(); } };
     private PullRefresh pull;
     private Snack snack;
     private Sheet sheet;
@@ -196,6 +203,7 @@ public class MainActivity extends Activity {
         bridgeJs = readAsset("doravo-bridge.js");
 
         prefs = getSharedPreferences("doravo", MODE_PRIVATE);
+        examKioskOn = prefs.getBoolean("exam_kiosk", false);   // 1.8.0: the app remembers exam mode itself
         dark = "dark".equals(prefs.getString("theme", "light"));   // the theme the page had last time
         pal = Ui.palette(dark);
         pageColor = defaultPageColor(dark);
@@ -595,12 +603,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (examKioskOn) engageExamKiosk(false);   // 1.8.0: re-assert the kiosk (no fresh pin prompt on resume)
         Updater.check(this, false);
         showUpdateGate();   // e.g. back from "Install unknown apps"
         if (lock != null && !lockAutoTried && !prompting) {   // 1.6.0
             lockAutoTried = true;
             ui.postDelayed(new Runnable() { public void run() { if (lock != null && !prompting) unlockNow(); } }, 280);
         }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (examKioskOn) examEvent("app_backgrounded");   // 1.8.0: Home / app switch during the exam kiosk
     }
 
     @Override
@@ -621,6 +636,7 @@ public class MainActivity extends Activity {
         }
         ui.removeCallbacks(readyPoll);
         ui.removeCallbacks(stopRefresh);
+        ui.removeCallbacks(examWatchdog);
         if (barAnim != null) barAnim.cancel();
         if (gateBreath != null) gateBreath.cancel();
         if (loader != null) loader.stop();
@@ -979,6 +995,83 @@ public class MainActivity extends Activity {
         else d.setSystemUiVisibility(0);
     }
 
+    /* ---- exam kiosk (1.8.0) ------------------------------------------------
+       The school's exam mode (utils/examMode.js in the website) is remembered
+       by THIS app (prefs: exam_kiosk + exam_mode_json). While it is on, the
+       app screen-pins itself (startLockTask: Android asks the first time per
+       device, then locks silently), hides the system bars, keeps the screen
+       on and swallows Back. Escapes are reported to the exam page as
+       "doravo:exam-event" CustomEvents (app_backgrounded, lock_escaped,
+       close_attempted) so they count as integrity flags; an escape from the
+       pin is re-pinned at once. Staff sign-in (the page calls examKiosk(false)
+       via the gate) or the school switching exam mode off releases it. */
+
+    private int lockTaskState() {
+        if (Build.VERSION.SDK_INT < 23) return ActivityManager.LOCK_TASK_MODE_NONE;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            return am != null ? am.getLockTaskModeState() : ActivityManager.LOCK_TASK_MODE_NONE;
+        } catch (Exception ignored) {
+            return ActivityManager.LOCK_TASK_MODE_NONE;
+        }
+    }
+
+    private void engageExamKiosk(boolean allowPin) {
+        if (!examKioskOn || web == null) return;
+        if (lockTaskState() == ActivityManager.LOCK_TASK_MODE_NONE) {
+            if (allowPin) {
+                try { startLockTask(); } catch (Exception ignored) { /* declined / not allowed: immersive + flags still apply */ }
+            }
+        } else {
+            examKioskPinned = true;
+        }
+        immersive(true);
+        if (!examScreenKept) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            examScreenKept = true;
+        }
+        if (lockTaskState() != ActivityManager.LOCK_TASK_MODE_NONE) examKioskPinned = true;
+        ui.removeCallbacks(examWatchdog);
+        ui.postDelayed(examWatchdog, 2000);
+    }
+
+    private void releaseExamKiosk() {
+        try {
+            if (lockTaskState() != ActivityManager.LOCK_TASK_MODE_NONE) stopLockTask();
+        } catch (Exception ignored) { }
+        examKioskPinned = false;
+        ui.removeCallbacks(examWatchdog);
+        if (examScreenKept) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            examScreenKept = false;
+        }
+        immersive(false);
+        refreshBars(false);
+    }
+
+    private void examWatchdogTick() {
+        if (!examKioskOn) return;
+        if (lockTaskState() == ActivityManager.LOCK_TASK_MODE_NONE) {
+            if (examKioskPinned) {                 // was pinned, now escaped: flag it and re-pin
+                examKioskPinned = false;
+                examEvent("lock_escaped");
+                ui.postDelayed(new Runnable() { public void run() { engageExamKiosk(true); } }, 1200);
+            }
+        } else {
+            examKioskPinned = true;
+        }
+        ui.postDelayed(examWatchdog, 2000);
+    }
+
+    private void examEvent(final String type) {
+        if (web == null) return;
+        web.post(new Runnable() { public void run() {
+            try {
+                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('doravo:exam-event',{detail:{type:'" + type + "'}}))", null);
+            } catch (Exception ignored) { }
+        } });
+    }
+
     /** A link held down: open, copy or share it. */
     private boolean linkMenu() {
         WebView.HitTestResult h = web.getHitTestResult();
@@ -1024,6 +1117,35 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ the bridge used by the page
 
     private class Bridge {
+        /* 1.8.0 exam kiosk: the website's ExamModeGate calls examKiosk(on)
+           whenever the school's exam mode + the signed-in user say this
+           device should be locked (or released for staff). The desired state
+           is persisted here, so the kiosk re-engages after a restart, and
+           examModeStore/examModeStored carry the switch + schedule natively
+           (browsers remember nothing). */
+        @JavascriptInterface
+        public void examKiosk(final boolean on) {
+            if (!trusted) return;
+            runOnUiThread(new Runnable() { public void run() {
+                examKioskOn = on;
+                prefs.edit().putBoolean("exam_kiosk", on).apply();
+                if (on) engageExamKiosk(true); else releaseExamKiosk();
+            } });
+        }
+
+        @JavascriptInterface
+        public void examModeStore(String json) {
+            if (!trusted || json == null || json.length() > 65536) return;
+            prefs.edit().putString("exam_mode_json", json).apply();
+        }
+
+        @JavascriptInterface
+        public String examModeStored() {
+            if (!trusted) return "";
+            String s = prefs.getString("exam_mode_json", "");
+            return s == null ? "" : s;
+        }
+
         @JavascriptInterface
         public void saveSchoolServer(final String envelope, final String name, final String id) {
             if (!trusted) return;
@@ -1729,6 +1851,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() { goBack(); }   // Android 12 and older
 
     private void goBack() {
+        if (examKioskOn) { examEvent("close_attempted"); return; }   // 1.8.0: the exam kiosk swallows Back (and flags it)
         if (lock != null) { moveTaskToBack(true); return; }   // 1.6.0: locked: Back leaves the app
         if (sheet.isShowing()) { sheet.dismiss(); return; }
         if (customView != null) { hideCustomView(); return; }
